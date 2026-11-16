@@ -83,11 +83,14 @@
 #### AI 产物（v1.2）
 
 规则表驱动（`AIArtifactScanner.rules`）：只收「有名有姓」的已知路径，命中且真实存在才入列表。
+覆盖国际工具（Claude Code/桌面版、Cursor、Windsurf、Trae、Codex CLI、Gemini CLI、Aider、Hugging Face）
+与国产工具（WorkBuddy、豆包、CodeBuddy、千问 Code；`.trae/chat` 会话目录）。
 - **safe（绿）**：shell 快照、statsig、日志、Electron Cache/GPUCache、Hugging Face 模型缓存等可再生内容
-- **cautious（橙，`isCautious` 标记）**：对话/会话记录（`.claude/projects`、`.codex/sessions`）——
+- **cautious（橙，`isCautious` 标记）**：对话/会话记录（`.claude/projects`、`.codex/sessions`、`.trae/chat`）——
   删后不可恢复，行内带「谨慎」徽标，**`selectAllSafe()` 不勾选**，仅用户手动勾选才清理
-- **禁区（测试钉死，永不入表）**：`~/.workbuddy`、`~/.ollama`、`~/.ssh`、`.claude.json`、
-  `.claude/settings|agents|commands|skills|mcp`、各工具的扩展/配置目录（`~/.cursor` 等整体）
+- **禁区（测试钉死，永不入表）**：`~/.workbuddy`（配置与记忆）、`~/.ollama`、`~/.ssh`、`.claude.json`、
+  `.claude/settings|agents|commands|skills|mcp`、豆包主 Profile（`Application Support/Doubao/Default`）、
+  WorkBuddy 登录态（Session Storage / WebStorage / User）、各工具的扩展/配置目录（`~/.cursor` 等整体）
 - 列表条目名用工具名（如「Claude Code」），「按应用」聚合按规则表的 `groupID`（`ai:*` 命名空间）归并
 
 ### 3.2 目录分析流程

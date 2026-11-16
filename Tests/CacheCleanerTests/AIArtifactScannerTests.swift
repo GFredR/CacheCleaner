@@ -22,7 +22,6 @@ final class AIArtifactScannerTests: XCTestCase {
             ".ollama",             // 本地模型是用户资产（误删要重新下几个 GB）
             ".ssh",                // 密钥
             ".cursor",             // Cursor 扩展与配置目录（只允许清 Application Support 下的缓存）
-            ".trae",               // Trae 扩展与配置目录
             ".windsurf",           // Windsurf 扩展与配置目录
             ".claude.json",        // Claude Code 全局配置
             ".claude/settings",    // 项目设置
@@ -34,6 +33,10 @@ final class AIArtifactScannerTests: XCTestCase {
             ".codex/auth.json",    // Codex 凭据
             ".aider.chat.history", // 聊天历史（文件，且是用户内容）
             ".config",             // 通用配置目录，不碰
+            "Application Support/Doubao/Default",       // 豆包主 Profile（含设置与站点数据）
+            "Application Support/WorkBuddy/Session Storage",  // 登录态
+            "Application Support/WorkBuddy/WebStorage",       // 站点存储
+            "Application Support/WorkBuddy/User",             // 用户数据
         ]
         for rule in AIArtifactScanner.rules {
             for bad in forbidden {
@@ -45,13 +48,16 @@ final class AIArtifactScannerTests: XCTestCase {
         }
     }
 
-    /// AI 相关根目录（.claude/.codex/.gemini）下的条目必须来自显式允许清单，
+    /// AI 相关根目录（.claude/.codex/.gemini/.trae/.codebuddy/.qwen）下的条目必须来自显式允许清单，
     /// 防止将来往配置目录里随手加缓存条目
     func testAIDirEntriesWithinAllowlist() {
         let allowlist: [String: Set<String>] = [
             ".claude/": ["shell-snapshots", "statsig", "todos", "debug", "projects"],
             ".codex/": ["log", "sessions"],
             ".gemini/": ["tmp"],
+            ".trae/": ["chat"],
+            ".codebuddy/": ["logs", "diagnostics"],
+            ".qwen/": ["tmp"],
         ]
         for rule in AIArtifactScanner.rules {
             for (prefix, allowed) in allowlist where rule.relativePath.hasPrefix(prefix) {
@@ -68,7 +74,7 @@ final class AIArtifactScannerTests: XCTestCase {
 
     /// 对话/会话历史删了就丢，绝不能标成 safe（否则一键勾选会默认带走）
     func testSessionHistoryAlwaysCautious() {
-        let sessionPatterns = ["projects", "sessions", "history"]
+        let sessionPatterns = ["projects", "sessions", "history", "chat"]
         for rule in AIArtifactScanner.rules {
             let lastComponent = rule.relativePath.split(separator: "/").last.map(String.init) ?? ""
             if sessionPatterns.contains(lastComponent) {

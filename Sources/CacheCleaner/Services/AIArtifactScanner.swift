@@ -144,6 +144,67 @@ enum AIArtifactScanner {
                        relativePath: ".aider.tags.cache.v3", isSafe: true,
                        note: "代码标签缓存，重建自动生成"),
 
+        // MARK: Trae（CLI / IDE 会话目录，IDE 缓存见上方 Application Support 条目）
+        AIArtifactRule(tool: "Trae", groupID: "ai:trae",
+                       relativePath: ".trae/chat", isSafe: false,
+                       note: "对话记录，删除后不可恢复"),
+
+        // MARK: WorkBuddy（Electron 桌面版缓存；~/.workbuddy 是配置与记忆，列为禁区永不清理）
+        AIArtifactRule(tool: "WorkBuddy", groupID: "ai:workbuddy",
+                       relativePath: "Library/Application Support/WorkBuddy/Cache", isSafe: true,
+                       note: "Electron 网络缓存"),
+        AIArtifactRule(tool: "WorkBuddy", groupID: "ai:workbuddy",
+                       relativePath: "Library/Application Support/WorkBuddy/CachedData", isSafe: true,
+                       note: "V8 数据缓存"),
+        AIArtifactRule(tool: "WorkBuddy", groupID: "ai:workbuddy",
+                       relativePath: "Library/Application Support/WorkBuddy/GPUCache", isSafe: true,
+                       note: "GPU 着色缓存"),
+        AIArtifactRule(tool: "WorkBuddy", groupID: "ai:workbuddy",
+                       relativePath: "Library/Application Support/WorkBuddy/DawnGraphiteCache", isSafe: true,
+                       note: "Dawn 图形缓存"),
+        AIArtifactRule(tool: "WorkBuddy", groupID: "ai:workbuddy",
+                       relativePath: "Library/Application Support/WorkBuddy/Service Worker/ScriptCache", isSafe: true,
+                       note: "Service Worker 脚本缓存"),
+        AIArtifactRule(tool: "WorkBuddy", groupID: "ai:workbuddy",
+                       relativePath: "Library/Application Support/WorkBuddy/CrashReport", isSafe: true,
+                       note: "崩溃报告（含待上传转储，上传失败也不影响使用）"),
+
+        // MARK: 豆包桌面版（Chromium 内核；~/Library/Caches/Doubao 已被「应用」分类扫描覆盖，不重复收录）
+        AIArtifactRule(tool: "豆包", groupID: "ai:doubao",
+                       relativePath: "Library/Application Support/Doubao/GrShaderCache", isSafe: true,
+                       note: "GPU 着色缓存（Chromium，常积累上千个分片）"),
+        AIArtifactRule(tool: "豆包", groupID: "ai:doubao",
+                       relativePath: "Library/Application Support/Doubao/ShaderCache", isSafe: true,
+                       note: "着色器缓存，重建自动生成"),
+        AIArtifactRule(tool: "豆包", groupID: "ai:doubao",
+                       relativePath: "Library/Application Support/Doubao/GraphiteDawnCache", isSafe: true,
+                       note: "Dawn 图形缓存，重建自动生成"),
+
+        // MARK: CodeBuddy（CLI 日志 + VS Code 系 IDE 缓存约定）
+        AIArtifactRule(tool: "CodeBuddy", groupID: "ai:codebuddy",
+                       relativePath: ".codebuddy/logs", isSafe: true,
+                       note: "CLI 运行日志"),
+        AIArtifactRule(tool: "CodeBuddy", groupID: "ai:codebuddy",
+                       relativePath: ".codebuddy/diagnostics", isSafe: true,
+                       note: "CLI 诊断数据"),
+        AIArtifactRule(tool: "CodeBuddy", groupID: "ai:codebuddy",
+                       relativePath: "Library/Application Support/CodeBuddy/Cache", isSafe: true,
+                       note: "Electron 网络缓存"),
+        AIArtifactRule(tool: "CodeBuddy", groupID: "ai:codebuddy",
+                       relativePath: "Library/Application Support/CodeBuddy/Code Cache", isSafe: true,
+                       note: "脚本缓存"),
+        AIArtifactRule(tool: "CodeBuddy", groupID: "ai:codebuddy",
+                       relativePath: "Library/Application Support/CodeBuddy/GPUCache", isSafe: true,
+                       note: "GPU 着色缓存"),
+        AIArtifactRule(tool: "CodeBuddy", groupID: "ai:codebuddy",
+                       relativePath: "Library/Application Support/CodeBuddy/logs", isSafe: true,
+                       note: "运行日志"),
+
+        // MARK: 千问 Code（CLI，Gemini CLI 系约定：~/.qwen/tmp）
+        AIArtifactRule(tool: "千问 Code", groupID: "ai:qwen",
+                       relativePath: ".qwen/tmp", isSafe: true,
+                       note: "临时文件"),
+
         // MARK: Hugging Face（模型缓存常占数 GB，重新下载可恢复）
         AIArtifactRule(tool: "Hugging Face", groupID: "ai:huggingface",
                        relativePath: ".cache/huggingface/hub", isSafe: true,
