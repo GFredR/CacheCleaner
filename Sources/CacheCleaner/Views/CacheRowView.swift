@@ -176,6 +176,12 @@ struct CacheRowView: View {
                         .font(.system(size: fontSize - 2))
                         .foregroundStyle(.blue)
                 }
+                if item.isCautious {
+                    Label("谨慎", systemImage: "exclamationmark.triangle")
+                        .font(.system(size: fontSize - 2))
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel("谨慎：删除后不可恢复的条目，如 AI 对话记录")
+                }
 
                 // 实心分类徽标：强调「这是哪类缓存」
                 Text(item.category.rawValue)
@@ -207,6 +213,7 @@ struct CacheRowView: View {
         case .application: return .teal
         case .sandbox: return .purple
         case .developer: return .brown
+        case .ai: return .indigo
         }
     }
 }

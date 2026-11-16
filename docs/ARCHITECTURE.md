@@ -38,7 +38,8 @@
 
 | 文件 | 职责 | 关键点 |
 | --- | --- | --- |
-| `CacheScanner.swift` | 发现三类缓存根目录；递归统计大小 | `enumerator` 遍历，跳过符号链接；`Task.detached` 后台并行 |
+| `CacheScanner.swift` | 发现三类缓存根目录 + AI 产物；递归统计大小 | `enumerator` 遍历，跳过符号链接；`Task.detached` 后台并行 |
+| `AIArtifactScanner.swift` | AI 工具遗留产物规则表与发现（v1.2） | 只收已知存在的目录；会话记录标 cautious；禁区见 `AIArtifactScannerTests` |
 | `CacheCleanerService.swift` | 执行缓存清理 | 只删目录**内容**保留目录；支持废纸篓；跳过运行中/白名单；前缀匹配 |
 | `DirectoryAnalyzer.swift` | 递归扫描任意目录，逐文件分类 | `enumerator` + resourceValues；进度回调；取消支持 |
 | `PermissionService.swift` | 检测完全磁盘访问权限 | TCC 目录伪装为空的特性：能枚举出受保护目录内容即已授权 |
@@ -66,9 +67,10 @@
        ├─ CacheScanner.discoverCandidates()
        │    ├─ ~/Library/Caches/*                → .application / .system
        │    ├─ ~/Library/Containers/*/Data/Library/Caches → .sandbox
-       │    └─ ~/Library/Developer/Xcode/DerivedData/*     → .developer
+       │    ├─ ~/Library/Developer/Xcode/DerivedData/*     → .developer
+       │    └─ AIArtifactScanner.discoverAIArtifacts()     → .ai（规则表命中且真实存在的目录）
        ├─ 按 8 个一批 withTaskGroup 并行统计大小（可取消）
-       ├─ 过滤空缓存，bundle id → 显示名，标记运行中/白名单
+       ├─ 过滤空缓存，bundle id → 显示名，标记运行中/白名单/谨慎
        └─ 按大小降序发布到 UI
 
 用户勾选 → 点击「清理所选」
@@ -77,6 +79,16 @@
        ├─ 删除目录内容（或移入废纸篓）
        └─ 返回释放字节数与失败清单 → 生成清理报告
 ```
+
+#### AI 产物（v1.2）
+
+规则表驱动（`AIArtifactScanner.rules`）：只收「有名有姓」的已知路径，命中且真实存在才入列表。
+- **safe（绿）**：shell 快照、statsig、日志、Electron Cache/GPUCache、Hugging Face 模型缓存等可再生内容
+- **cautious（橙，`isCautious` 标记）**：对话/会话记录（`.claude/projects`、`.codex/sessions`）——
+  删后不可恢复，行内带「谨慎」徽标，**`selectAllSafe()` 不勾选**，仅用户手动勾选才清理
+- **禁区（测试钉死，永不入表）**：`~/.workbuddy`、`~/.ollama`、`~/.ssh`、`.claude.json`、
+  `.claude/settings|agents|commands|skills|mcp`、各工具的扩展/配置目录（`~/.cursor` 等整体）
+- 列表条目名用工具名（如「Claude Code」），「按应用」聚合按规则表的 `groupID`（`ai:*` 命名空间）归并
 
 ### 3.2 目录分析流程
 

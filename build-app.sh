@@ -13,7 +13,7 @@ mkdir -p "$DIST_DIR"
 
 APP_NAME="CacheCleaner"
 BUNDLE_ID="com.guofengrui.cachecleaner"
-VERSION="1.1.1"
+VERSION="1.2.0"
 # 优先 Universal 2（arm64 + x86_64）产物：Intel 与 Apple Silicon 都能原生跑
 # 失败时回退单架构产物
 BUILD_DIR=".build/apple/Products/Release"

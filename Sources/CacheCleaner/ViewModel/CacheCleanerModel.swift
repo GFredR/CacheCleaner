@@ -302,7 +302,8 @@ final class CacheCleanerModel: ObservableObject {
                         bundleID: cand.bundleID,
                         size: size,
                         isRunning: isRunning,
-                        isWhitelisted: CacheCleanerService.isWhitelisted(cand.url, whitelist: whitelist)
+                        isWhitelisted: CacheCleanerService.isWhitelisted(cand.url, whitelist: whitelist),
+                        isCautious: cand.isCautious
                     ))
                 }
 
@@ -344,9 +345,10 @@ final class CacheCleanerModel: ObservableObject {
         }
     }
 
-    /// 一键勾选所有「安全」项：非运行中、非白名单
+    /// 一键勾选所有「安全」项：非运行中、非白名单、非谨慎
+    /// （谨慎项 = AI 会话记录等删后不可恢复的目录，只能用户手动勾选）
     func selectAllSafe() {
-        let safe = items.filter { !$0.isRunning && !$0.isWhitelisted }
+        let safe = items.filter { !$0.isRunning && !$0.isWhitelisted && !$0.isCautious }
         selectedIDs = Set(safe.map { $0.id })
         _selectedSize = safe.reduce(0) { $0 + $1.size }
     }
@@ -553,6 +555,8 @@ final class CacheCleanerModel: ObservableObject {
     // MARK: - 辅助
 
     private static func displayName(for candidate: ScanCandidate) -> String {
+        // AI 产物规则表自带工具名，优先使用
+        if let preset = candidate.displayName { return preset }
         if let bundleID = candidate.bundleID,
            let name = AppNameMapper.displayName(forBundleID: bundleID) {
             return name

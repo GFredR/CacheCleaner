@@ -173,3 +173,7 @@
 "展示方式" = "View by";
 "按目录" = "By Directory";
 "按应用" = "By App";
+/*  AI artifacts · v1.2  */
+"AI 产物" = "AI Artifacts";
+"谨慎" = "Cautious";
+"谨慎：删除后不可恢复的条目，如 AI 对话记录" = "Cautious: unrecoverable item, such as AI conversation history";

@@ -6,6 +6,7 @@ enum CacheCategory: String, CaseIterable, Identifiable {
     case application = "应用"
     case sandbox = "沙盒"
     case developer = "开发"
+    case ai = "AI 产物"
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum CacheCategory: String, CaseIterable, Identifiable {
         case .application: return "folder"
         case .sandbox: return "shippingbox"
         case .developer: return "hammer"
+        case .ai: return "sparkles"
         }
     }
 }
@@ -31,6 +33,9 @@ struct CacheItem: Identifiable, Hashable {
     var size: Int64
     var isRunning: Bool
     var isWhitelisted: Bool
+    /// 谨慎条目（如 AI 对话记录）：删除后不可恢复，不参与「一键勾选安全项」，
+    /// 只能用户手动勾选后清理。列表中带橙色「谨慎」徽标。
+    var isCautious: Bool
 
     init(
         url: URL,
@@ -39,7 +44,8 @@ struct CacheItem: Identifiable, Hashable {
         bundleID: String? = nil,
         size: Int64 = 0,
         isRunning: Bool = false,
-        isWhitelisted: Bool = false
+        isWhitelisted: Bool = false,
+        isCautious: Bool = false
     ) {
         self.id = UUID()
         self.url = url
@@ -49,6 +55,7 @@ struct CacheItem: Identifiable, Hashable {
         self.size = size
         self.isRunning = isRunning
         self.isWhitelisted = isWhitelisted
+        self.isCautious = isCautious
     }
 
     var sizeString: String {

@@ -7,6 +7,10 @@ struct ScanCandidate {
     let category: CacheCategory
     /// 目录名即 bundle id（沙盒容器 / 大多数 App 缓存目录名），可用于反查 App 名和运行状态
     let bundleID: String?
+    /// 预置显示名（AI 产物规则表带工具名；其余来源为 nil，回落到目录名）
+    var displayName: String? = nil
+    /// 谨慎条目（AI 会话记录等）：删后不可恢复，不参与「一键勾选安全项」
+    var isCautious: Bool = false
 }
 
 /// 缓存扫描器：负责「目录发现」和「大小统计」
@@ -62,6 +66,9 @@ final class CacheScanner {
                 candidates.append(ScanCandidate(url: entry, category: .developer, bundleID: nil))
             }
         }
+
+        // 4. AI 工具遗留产物（规则表驱动，只收已知存在的目录）
+        candidates.append(contentsOf: AIArtifactScanner.discoverAIArtifacts(home: home))
 
         return candidates
     }

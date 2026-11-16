@@ -8,6 +8,8 @@
 五件事做得专业：
 
 - **缓存清理**：扫 `~/Library/Caches`、`Containers/*/Data/Library/Caches`、`Xcode DerivedData`，按大小排序、分类色条、运行中保护、白名单、废纸篓可恢复；**按应用归并展示**，可一键勾选整个 App 的全部缓存
+- **AI 产物清理**（v1.2）：扫描 Claude Code、Claude 桌面版、Cursor、Windsurf、Trae、Codex CLI、Gemini CLI、Aider、Hugging Face 等 AI 工具遗留的缓存与会话记录。规则表驱动、只收已知路径；
+  **对话记录等不可恢复内容自动标「谨慎」**，不参与一键勾选；`~/.workbuddy`、`~/.ollama`、各工具配置目录一律列为禁区，绝不触碰
 - **目录分析**：拖入任意文件夹，递归扫描 + **红黄绿三色分级**（重要 / 谨慎 / 可清理）+ 树形展开折叠 + 真实进度条
   （默认跳过 `.app` / `.bundle` 等包内部内容，只统计包外壳）
 - **空间洞察**：选任意目录，分析其中的**最大文件 Top 榜**与**重复文件组**；可勾选大文件删除到废纸篓、在 Finder 定位，并一键清理多余副本，定位并回收空间
@@ -234,6 +236,21 @@ CacheCleaner/
 ---
 
 ## 📝 版本历史
+
+### v1.2.0（2026-11-16）
+
+**新增：AI 产物清理**
+
+- 缓存清理页新增第四个分类「AI 产物」，扫描 Claude Code、Claude 桌面版、Cursor、Windsurf、Trae、
+  Codex CLI、Gemini CLI、Aider、Hugging Face 等工具遗留的缓存与会话记录（规则表驱动，
+  只收已知真实存在的目录，不做模糊猜测）
+- **安全设计**：对话/会话记录（`.claude/projects`、`.codex/sessions`）自动标「谨慎」，
+  **「一键勾选安全项」不会带上它们**，只能手动勾选；`~/.workbuddy`、`~/.ollama`、
+  `~/.ssh`、各工具配置与扩展目录列为禁区，规则表测试钉死、永不触碰
+- 典型收益：Hugging Face 模型缓存（`.cache/huggingface/hub`）常占数 GB，清理后需要时重新下载
+
+**其他**：新增 `AIArtifactScannerTests` 10 条（75 → 85），覆盖禁区断言、路径格式、
+会话记录必须 cautious、一键勾选排除 cautious 等。
 
 ### v1.1.1（2026-10-13）
 
