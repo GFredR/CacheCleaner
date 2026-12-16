@@ -14,16 +14,26 @@ struct RemovalFailure: Hashable {
 
 /// 清理结果报告
 struct CleanResult {
+    /// 永久删除、真正释放的字节数
     let freedBytes: Int64
-    /// 完全没能删（一个条目都没删掉），保留在列表中等待用户回退（用户可重试）
+    /// 移入废纸篓的字节数（清空废纸篓后空间才真正释放，不能计入「已释放」）
+    let trashedBytes: Int64
+    /// 完全没能删（一个条目都没删掉），保留在列表中等待用户重试
     let failedPaths: [String]
-    /// 只删了一部分（其余条目可能被占用/无权限），内容已基本清空，从列表移除
+    /// 只删了一部分（其余条目可能被占用/无权限），已按实际删除量计入 freed/trashed，从列表移除
     let partialPaths: [String]
+    /// 因运行中/白名单跳过的路径
     let skippedPaths: [String]
+    /// 其中因白名单跳过的路径（重试仍会跳过，不计入可重试项）
+    let skippedWhitelistedPaths: [String]
+    /// 用户中途停止时尚未开始处理的路径（保留在列表与勾选中）
+    let cancelledPaths: [String]
     /// 文件级失败明细（含原因归类），跨所有目录累计
     let failures: [RemovalFailure]
 
     var totalFailed: Int { failedPaths.count + partialPaths.count }
+    /// 可重试的跳过项（运行中跳过：关掉 App 后再试有效；白名单跳过永远无效）
+    var retryableSkippedCount: Int { max(0, skippedPaths.count - skippedWhitelistedPaths.count) }
 
     /// 失败原因汇总文案，如「权限不足 2 · 文件被占用 1 · 其他错误 1」
     var failureSummary: String? {
@@ -31,7 +41,7 @@ struct CleanResult {
         var counts: [RemovalFailure.Reason: Int] = [:]
         for f in failures { counts[f.reason, default: 0] += 1 }
         return RemovalFailure.Reason.allCasesWithOrder
-            .compactMap { reason in counts[reason].map { "\(reason.rawValue) \($0)" } }
+            .compactMap { reason in counts[reason].map { "\(reason.localizedName) \($0)" } }
             .joined(separator: " · ")
     }
 }
@@ -39,6 +49,7 @@ struct CleanResult {
 extension RemovalFailure.Reason {
     /// 汇总文案的展示顺序固定，避免字典遍历导致每次报告顺序乱跳
     static var allCasesWithOrder: [RemovalFailure.Reason] { [.permission, .inUse, .other] }
+    var localizedName: String { rawValue.localized }
 }
 
 /// 清理服务：删除缓存目录内容（保留目录本身，App 运行时可正常重建）
@@ -70,13 +81,20 @@ enum CacheCleanerService {
         let whitelist = normalizedWhitelist(Array(whitelist))
 
         var freed: Int64 = 0
+        var trashed: Int64 = 0
         var failed: [String] = []
         var partial: [String] = []
         var skipped: [String] = []
+        var skippedWhitelisted: [String] = []
+        var cancelled: [String] = []
         var failures: [RemovalFailure] = []
 
         for (index, item) in items.enumerated() {
-            if isCancelled() { break }
+            if isCancelled() {
+                // 剩余未处理的项保留在列表与勾选里，不能当作「已清理」从列表移除
+                cancelled = items[index...].map { $0.url.path }
+                break
+            }
             onProgress?(index, items.count, item.name)
 
             // 实时复核：此刻是否正在运行（而不是扫描时的快照）
@@ -92,11 +110,9 @@ enum CacheCleanerService {
             }
             if isWhitelisted(item.url, whitelist: whitelist) {
                 skipped.append(item.url.path)
+                skippedWhitelisted.append(item.url.path)
                 continue
             }
-
-            let before = CacheScanner.directorySize(at: item.url, isCancelled: isCancelled)
-            if isCancelled() { break }
 
             // 系统缓存强制进废纸篓，作为「删系统缓存」的最后一道保险
             let effectiveTrash = (forceTrashForSystem && item.category == .system) ? true : toTrash
@@ -105,10 +121,10 @@ enum CacheCleanerService {
 
             switch outcome.kind {
             case .full:
-                freed += before
+                if effectiveTrash { trashed += outcome.freedBytes } else { freed += outcome.freedBytes }
             case .partial:
-                // 内容基本已清空，从列表移除；释放大小按删除前的整目录近似（略偏高但可接受）
-                freed += before
+                // 按实际删除成功的顶层条目字节计，不再把未删掉的剩余内容算进释放量
+                if effectiveTrash { trashed += outcome.freedBytes } else { freed += outcome.freedBytes }
                 partial.append(item.url.path)
             case .none:
                 failed.append(item.url.path)
@@ -117,9 +133,12 @@ enum CacheCleanerService {
 
         return CleanResult(
             freedBytes: freed,
+            trashedBytes: trashed,
             failedPaths: failed,
             partialPaths: partial,
             skippedPaths: skipped,
+            skippedWhitelistedPaths: skippedWhitelisted,
+            cancelledPaths: cancelled,
             failures: failures
         )
     }
@@ -164,9 +183,12 @@ enum CacheCleanerService {
         enum Kind { case full, partial, none }
         let kind: Kind
         var failures: [RemovalFailure] = []
+        /// 实际成功移除的顶层条目字节数（部分失败时也准确）
+        var freedBytes: Int64 = 0
     }
 
-    /// 删除目录内的所有内容（保留目录本身）。单条失败不中断，失败原因归类进 failures
+    /// 删除目录内的所有内容（保留目录本身）。单条失败不中断，失败原因归类进 failures。
+    /// 返回实际移除的字节数：逐顶层条目在删除前统计大小，成功才累加，部分删除不再虚报整目录大小。
     private static func removeContents(of dir: URL, toTrash: Bool, isCancelled: () -> Bool) -> RemovalOutcome {
         let fm = FileManager.default
         guard let contents = try? fm.contentsOfDirectory(
@@ -178,9 +200,11 @@ enum CacheCleanerService {
         }
 
         var removed = 0
+        var removedBytes: Int64 = 0
         var failures: [RemovalFailure] = []
         for item in contents {
             if isCancelled() { break }
+            let itemSize = entrySize(item)
             do {
                 if toTrash {
                     try fm.trashItem(at: item, resultingItemURL: nil)
@@ -188,10 +212,12 @@ enum CacheCleanerService {
                     try fm.removeItem(at: item)
                 }
                 removed += 1
+                removedBytes += itemSize
             } catch {
                 if isNoSuchFile(error) {
                     // 枚举之后文件已被别处删除，目标（清掉内容）已达成，按成功计
                     removed += 1
+                    removedBytes += itemSize
                 } else {
                     // 单个失败不中断，继续尝试其余条目
                     failures.append(RemovalFailure(path: item.path, reason: classifyRemovalError(error)))
@@ -201,15 +227,27 @@ enum CacheCleanerService {
 
         // 目录本身为空：没有可删内容，视为"已清空"而非失败，避免误报进失败列表
         if contents.isEmpty {
-            return RemovalOutcome(kind: .full, failures: failures)
+            return RemovalOutcome(kind: .full, failures: failures, freedBytes: 0)
         }
         if removed == 0 {
-            return RemovalOutcome(kind: .none, failures: failures)
+            return RemovalOutcome(kind: .none, failures: failures, freedBytes: 0)
         } else if removed == contents.count {
-            return RemovalOutcome(kind: .full, failures: failures)
+            return RemovalOutcome(kind: .full, failures: failures, freedBytes: removedBytes)
         } else {
-            return RemovalOutcome(kind: .partial, failures: failures)
+            return RemovalOutcome(kind: .partial, failures: failures, freedBytes: removedBytes)
         }
+    }
+
+    /// 顶层条目大小：目录递归统计，普通文件读 fileSize，符号链接按 0 计（与 directorySize 口径一致）
+    private static func entrySize(_ url: URL) -> Int64 {
+        guard let values = try? url.resourceValues(
+            forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+        ) else { return 0 }
+        if values.isSymbolicLink == true { return 0 }
+        if values.isDirectory == true {
+            return CacheScanner.directorySize(at: url, isCancelled: { false })
+        }
+        return Int64(values.fileSize ?? 0)
     }
 
     // MARK: - 错误归类
@@ -252,13 +290,11 @@ enum CacheCleanerService {
     }
 
     /// 清空废纸篓（删除 ~/.Trash 的内容，目录本身保留）。
-    /// 加锁文件（uchg）或权限问题会失败并计数，不中断其余条目
+    /// 加锁文件（uchg）或权限问题会失败并计数，不中断其余条目。
+    /// 释放量按实际删除成功的条目累计（部分清空不再虚报整桶大小）。
     static func emptyTrash(isCancelled: () -> Bool) -> (freed: Int64, failedCount: Int) {
         let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
-        let before = CacheScanner.directorySize(at: trash, isCancelled: isCancelled)
         let outcome = removeContents(of: trash, toTrash: false, isCancelled: isCancelled)
-        // 一条都没删掉时不计入释放量
-        let freed = outcome.kind == .none ? 0 : before
-        return (freed, outcome.failures.count)
+        return (outcome.freedBytes, outcome.failures.count)
     }
 }

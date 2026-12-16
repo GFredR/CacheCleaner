@@ -98,7 +98,9 @@ final class DirectoryAnalyzer {
 
         // 枚举器返回的是符号链接解析后的真实路径（如 /var → /private/var）。
         // 先把根目录统一成 realpath，relativePath 才能正确去掉前缀；否则整个绝对路径会变成目录段。
+        // 根路径分量只算一次，避免每个文件都做一次 realpath 系统调用（旧实现 O(n) 次）。
         let rootURL = url.resolvingSymlinksInPath()
+        let rootComponents = rootURL.pathComponents
 
         guard let enumerator = fm.enumerator(
             at: rootURL,
@@ -121,7 +123,7 @@ final class DirectoryAnalyzer {
             let level = ImportanceClassifier.classify(url: fileURL)
             files.append(AnalyzedFile(
                 url: fileURL,
-                relativePath: relativePath(of: fileURL, from: rootURL),
+                relativePath: relativePath(of: fileURL, rootComponents: rootComponents),
                 size: Int64(size),
                 level: level
             ))
@@ -143,14 +145,17 @@ final class DirectoryAnalyzer {
     /// 计算相对路径。
     /// 枚举器可能返回符号链接已解析的真实路径（如 /var → /private/var），也可能保持原样；
     /// 因此同时尝试未解析与已解析两种形态做前缀比对，避免绝对路径被当成目录段。
-    private static func relativePath(of file: URL, from root: URL) -> String {
-        let rootComps = root.resolvingSymlinksInPath().pathComponents
-        for path in [file.path, file.resolvingSymlinksInPath().path] {
+    /// `rootComponents` 由调用方预计算并复用（仅当首次前缀不匹配时才做一次 realpath 兜底）。
+    private static func relativePath(of file: URL, rootComponents: [String]) -> String {
+        func strip(_ path: String) -> String? {
             let comps = URL(fileURLWithPath: path).pathComponents
-            guard comps.count >= rootComps.count,
-                  Array(comps.prefix(rootComps.count)) == rootComps else { continue }
-            return comps.suffix(comps.count - rootComps.count).joined(separator: "/")
+            guard comps.count >= rootComponents.count,
+                  Array(comps.prefix(rootComponents.count)) == rootComponents else { return nil }
+            return comps.suffix(comps.count - rootComponents.count).joined(separator: "/")
         }
+        if let rel = strip(file.path) { return rel }
+        // 仅首次前缀不匹配时才做 realpath 兜底（绝大多数情况 file.path 已可直接匹配）
+        if let rel = strip(file.resolvingSymlinksInPath().path) { return rel }
         // 前缀始终不匹配（理论上不该发生）：回退为单文件名，而非整条绝对路径，
         // 避免把 /Users/.../xxx 也切成多层目录段，渲染出假的层级树。
         return file.lastPathComponent

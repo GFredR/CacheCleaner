@@ -8,9 +8,9 @@ enum CleanHistorySource: String, Codable {
 
     var displayName: String {
         switch self {
-        case .cacheCleaner: return "缓存清理"
-        case .directoryAnalysis: return "目录分析"
-        case .trash: return "废纸篓"
+        case .cacheCleaner: return "缓存清理".localized
+        case .directoryAnalysis: return "目录分析".localized
+        case .trash: return "废纸篓".localized
         }
     }
 }
@@ -21,7 +21,10 @@ struct CleanHistoryEntry: Identifiable, Codable, Hashable {
     let timestamp: Date
     let source: CleanHistorySource
     let useTrash: Bool
+    /// 永久删除、真正释放的字节数
     let freedBytes: Int64
+    /// 移入废纸篓的字节数（旧记录无此字段，解码时按 0 处理）
+    let trashedBytes: Int64
     let deletedCount: Int
     let failedCount: Int
     let skippedCount: Int
@@ -30,6 +33,7 @@ struct CleanHistoryEntry: Identifiable, Codable, Hashable {
         source: CleanHistorySource,
         useTrash: Bool,
         freedBytes: Int64,
+        trashedBytes: Int64 = 0,
         deletedCount: Int,
         failedCount: Int,
         skippedCount: Int
@@ -39,13 +43,32 @@ struct CleanHistoryEntry: Identifiable, Codable, Hashable {
         self.source = source
         self.useTrash = useTrash
         self.freedBytes = freedBytes
+        self.trashedBytes = trashedBytes
         self.deletedCount = deletedCount
         self.failedCount = failedCount
         self.skippedCount = skippedCount
     }
 
+    /// 兼容 v1.2 及更早写入的记录（没有 trashedBytes 字段）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        timestamp = try c.decode(Date.self, forKey: .timestamp)
+        source = try c.decode(CleanHistorySource.self, forKey: .source)
+        useTrash = try c.decode(Bool.self, forKey: .useTrash)
+        freedBytes = try c.decode(Int64.self, forKey: .freedBytes)
+        trashedBytes = try c.decodeIfPresent(Int64.self, forKey: .trashedBytes) ?? 0
+        deletedCount = try c.decode(Int.self, forKey: .deletedCount)
+        failedCount = try c.decode(Int.self, forKey: .failedCount)
+        skippedCount = try c.decode(Int.self, forKey: .skippedCount)
+    }
+
     var freedString: String {
         SizeFormatter.string(from: freedBytes)
+    }
+
+    var trashedString: String {
+        SizeFormatter.string(from: trashedBytes)
     }
 }
 
@@ -55,6 +78,8 @@ enum CleanHistoryStore {
     static let key = "cleanHistory"
     /// 最多保留最近 N 条，避免无限累积
     static let maxEntries = 50
+    /// 历史记录变化通知：清理历史页（可能常驻在 TabView 中）据此刷新，不依赖 onAppear
+    static let didChangeNotification = Notification.Name("CacheCleaner.CleanHistoryDidChange")
 
     static func entries() -> [CleanHistoryEntry] {
         guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
@@ -72,11 +97,17 @@ enum CleanHistoryStore {
 
     static func clear() {
         UserDefaults.standard.removeObject(forKey: key)
+        notifyChange()
     }
 
     static func save(_ list: [CleanHistoryEntry]) {
         if let data = try? JSONEncoder().encode(list) {
             UserDefaults.standard.set(data, forKey: key)
+            notifyChange()
         }
+    }
+
+    private static func notifyChange() {
+        NotificationCenter.default.post(name: didChangeNotification, object: nil)
     }
 }

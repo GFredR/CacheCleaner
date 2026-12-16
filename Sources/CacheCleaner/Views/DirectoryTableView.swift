@@ -134,11 +134,11 @@ final class DirectoryTableController: NSViewController, NSTableViewDataSource, N
         let node = dataRows[row].node
         let menu = NSMenu()
         if !node.isFolder, node.file != nil {
-            menu.addItem(menuItem("打开", action: #selector(menuOpenFile), node: node))
+            menu.addItem(menuItem("打开".localized, action: #selector(menuOpenFile), node: node))
             menu.addItem(.separator())
         }
-        menu.addItem(menuItem("在访达中查看", action: #selector(menuReveal), node: node))
-        menu.addItem(menuItem("复制路径", action: #selector(menuCopyPath), node: node))
+        menu.addItem(menuItem("在访达中查看".localized, action: #selector(menuReveal), node: node))
+        menu.addItem(menuItem("复制路径".localized, action: #selector(menuCopyPath), node: node))
         return menu
     }
 

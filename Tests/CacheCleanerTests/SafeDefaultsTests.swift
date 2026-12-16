@@ -64,4 +64,17 @@ final class SafeDefaultsTests: XCTestCase {
             XCTAssertTrue(model.forceTrashForSystem, "系统缓存强制进废纸篓应默认开启")
         }
     }
+
+    /// 回归：目录分析页曾用 @AppStorage("useTrash") 且默认值写死 false，
+    /// 新用户 UserDefaults 还没有该键时，目录分析会绕过「默认移入废纸篓」直接永久删除。
+    /// 现在两个入口共用 SafetyPreferences：键名一致、默认值 true、无存储时读取结果与模型一致。
+    func testDirectoryAnalysisSharesUseTrashSafetyDefault() {
+        XCTAssertEqual(SafetyPreferences.useTrashKey, "useTrash")
+        XCTAssertTrue(SafetyPreferences.useTrashDefault, "共享默认值必须为 true")
+        withClearedDefaults([SafetyPreferences.useTrashKey]) {
+            XCTAssertTrue(SafetyPreferences.storedUseTrash(), "未配置时读取结果必须默认开启")
+            XCTAssertEqual(SafetyPreferences.storedUseTrash(), CacheCleanerModel().useTrash,
+                           "目录分析与缓存清理页的默认行为必须一致")
+        }
+    }
 }

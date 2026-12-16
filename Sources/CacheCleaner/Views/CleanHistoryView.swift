@@ -13,6 +13,10 @@ struct CleanHistoryView: View {
             content
         }
         .onAppear { reload() }
+        // 清理历史页可能常驻在 TabView 中，其他 Tab 完成清理 / 清空历史后靠通知刷新
+        .onReceive(NotificationCenter.default.publisher(for: CleanHistoryStore.didChangeNotification)) { _ in
+            reload()
+        }
         .alert("清空清理历史", isPresented: $showClearConfirm) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) {
@@ -29,7 +33,7 @@ struct CleanHistoryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("清理历史")
                     .font(.system(size: fontSize + 5, weight: .bold))
-                Text("共 \(entries.count) 条 · 累计释放 \(totalFreed)")
+                Text("共 \(entries.count) 条 · 累计释放 \(totalFreed) · 移入废纸篓 \(totalTrashed)")
                     .font(.system(size: fontSize - 1))
                     .foregroundStyle(.secondary)
             }
@@ -74,6 +78,11 @@ struct CleanHistoryView: View {
         return SizeFormatter.string(from: sum)
     }
 
+    private var totalTrashed: String {
+        let sum = entries.reduce(0) { $0 + $1.trashedBytes }
+        return SizeFormatter.string(from: sum)
+    }
+
     private func reload() {
         entries = CleanHistoryStore.entries()
     }
@@ -101,9 +110,17 @@ private struct CleanHistoryRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("+\(entry.freedString)")
-                    .font(.system(size: fontSize).monospacedDigit())
-                    .foregroundStyle(.green)
+                if entry.freedBytes > 0 {
+                    Text("+\(entry.freedString)")
+                        .font(.system(size: fontSize).monospacedDigit())
+                        .foregroundStyle(.green)
+                }
+                if entry.trashedBytes > 0 {
+                    // 移入废纸篓 ≠ 已释放，与永久释放分开显示
+                    Text(entry.freedBytes > 0 ? "移入废纸篓 \(entry.trashedString)" : "+\(entry.trashedString)")
+                        .font(.system(size: fontSize - 1).monospacedDigit())
+                        .foregroundStyle(entry.freedBytes > 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.orange))
+                }
                 Text("删除 \(entry.deletedCount) 项")
                     .font(.system(size: fontSize - 2))
                     .foregroundStyle(.secondary)

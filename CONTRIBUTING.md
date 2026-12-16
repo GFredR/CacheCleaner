@@ -42,7 +42,7 @@
 
 1. 从一个干净分支开始，一次改动只做一件事；
 2. 提交信息写「改了什么」和「为什么」，别写「fix bug」；
-3. **本地跑通测试再推**（75 个用例）：
+3. **本地跑通测试再推**（99 个用例）：
 
 ```bash
 swift test
@@ -106,7 +106,7 @@ If something was deleted, **state at which step**: wrong selection, or the confi
 If you proceed: one branch, one concern per change · explain *what* and *why* · **run the tests before pushing**:
 
 ```bash
-swift test      # 75 cases
+swift test      # 99 cases
 ```
 
 Include before/after screenshots for UI changes.

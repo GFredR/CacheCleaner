@@ -11,9 +11,10 @@ final class SpaceInsightModel: ObservableObject {
     @Published var largestFiles: [LargeFileItem] = []
     @Published var duplicateGroups: [DuplicateGroup] = []
     @Published var isScanning = false
-    @Published var mode: Mode = .largest
+    /// 当前展示模式；只能通过 `selectMode(_:)` 修改（Picker 用自定义 Binding 调用），
+    /// 切换模式与「是否需要补扫」由同一处决定，不会脱节
+    @Published private(set) var mode: Mode = .largest
     @Published var scannedCount = 0
-    @Published var errorMessage: String?
 
     // 大文件勾选删除
     @Published var selectedLargeFileIDs: Set<UUID> = []
@@ -22,29 +23,37 @@ final class SpaceInsightModel: ObservableObject {
     // 删除结果反馈
     @Published var deleteReport: DeleteReport?
 
-    enum Mode: String, CaseIterable, Identifiable {
+    enum Mode: String, CaseIterable, Identifiable, Hashable {
         case largest = "最大文件"
         case duplicates = "重复文件"
         var id: String { rawValue }
+        var label: String { rawValue.localized }
     }
 
-    /// 一次删除操作的结果，供 UI 提示释放量 / 失败项
+    /// 一次删除操作的结果，供 UI 提示移入废纸篓量 / 失败项
     struct DeleteReport {
-        let freedBytes: Int64
+        /// 成功移入废纸篓的字节数（清空废纸篓后空间才真正释放；失败项绝不计入）
+        let trashedBytes: Int64
         let trashedCount: Int
         let failedPaths: [String]
         var summary: String {
-            let freed = SizeFormatter.string(from: freedBytes)
+            let size = SizeFormatter.string(from: trashedBytes)
             if failedPaths.isEmpty {
-                return "已删除 \(trashedCount) 个文件，释放 \(freed)"
+                return "已移入废纸篓 %lld 个文件，共 %@（清空废纸篓后释放）"
+                    .localized(Int64(trashedCount), size)
             }
-            return "已删除 \(trashedCount) 个文件，释放 \(freed)；失败 \(failedPaths.count) 个：\(failedPaths.joined(separator: "、"))"
+            return "已移入废纸篓 %lld 个文件，共 %@（清空废纸篓后释放）；失败 %lld 个：%@"
+                .localized(Int64(trashedCount), size, Int64(failedPaths.count), failedPaths.joined(separator: "、"))
         }
     }
 
     private let scanner = LargeFileScanner()
     private var scanTask: Task<Void, Never>?
     private var scanFlag: CancellationFlag?
+    /// 扫描代次：取消/重扫后旧任务的进度与结果回调全部丢弃，避免旧的 isScanning=false 覆盖新扫描
+    private var scanGeneration = 0
+    /// 已完成过扫描的模式：切回已扫描模式直接展示缓存结果（即使结果为空也不反复重扫）
+    private var completedModes: Set<Mode> = []
 
     /// 选择目录
     func chooseDirectory() {
@@ -52,33 +61,32 @@ final class SpaceInsightModel: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "选择要分析的空间"
+        panel.message = "选择要分析的空间".localized
         if panel.runModal() == .OK, let url = panel.url {
-            rootURL = url
-            rootName = url.lastPathComponent
-            largestFiles = []
-            duplicateGroups = []
-            startScan()
+            scan(url: url)
         }
     }
 
-    /// 用给定目录直接开始（供程序化调用/测试）
+    /// 用给定目录直接开始（供程序化调用/测试）：重置两种模式的结果与完成标记
     func scan(url: URL) {
         cancelScan()
         rootURL = url
         rootName = url.lastPathComponent
         largestFiles = []
         duplicateGroups = []
+        selectedLargeFileIDs = []
+        deleteReport = nil
+        completedModes = []
+        scannedCount = 0
         startScan()
     }
 
-    func switchMode(_ newMode: Mode) {
+    /// 切换展示模式（Picker 必须走这里，而不是直接改 `mode`）。
+    /// 切到尚未扫描过的模式时自动开扫；已扫过的模式直接展示缓存结果（空结果也不反复重扫）。
+    func selectMode(_ newMode: Mode) {
         guard mode != newMode else { return }
         mode = newMode
-        // 尚未扫描过当前模式时启动；已扫过直接展示缓存的结论
-        // 注意：扫描中切换也直接取消旧扫描重开，否则新模式永远空列表
-        let hasData = newMode == .largest ? !largestFiles.isEmpty : !duplicateGroups.isEmpty
-        if !hasData && rootURL != nil {
+        if !completedModes.contains(newMode), rootURL != nil {
             cancelScan()
             startScan()
         }
@@ -153,7 +161,7 @@ final class SpaceInsightModel: ObservableObject {
                 guard let self else { return }
                 self.isDeleting = false
                 self.deleteReport = DeleteReport(
-                    freedBytes: result.freedBytes,
+                    trashedBytes: result.trashedBytes,
                     trashedCount: result.trashed.count,
                     failedPaths: result.failedPaths
                 )
@@ -162,25 +170,25 @@ final class SpaceInsightModel: ObservableObject {
         }
     }
 
-    /// 把一批文件移到废纸篓（后台执行）；全部走废纸篓、单条失败不中断
-    private nonisolated static func trashFiles(urls: [URL]) async -> (trashed: [URL], failedPaths: [String], freedBytes: Int64) {
+    /// 把一批文件移到废纸篓（后台执行）；全部走废纸篓、单条失败不中断。
+    /// 字节数只在 trashItem 成功后才累加，失败项绝不计入释放量。
+    private nonisolated static func trashFiles(urls: [URL]) async -> (trashed: [URL], failedPaths: [String], trashedBytes: Int64) {
         await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
             var trashed: [URL] = []
             var failed: [String] = []
-            var freed: Int64 = 0
+            var trashedBytes: Int64 = 0
             for url in urls {
-                if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
-                    freed += Int64(size)
-                }
+                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
                 do {
                     try fm.trashItem(at: url, resultingItemURL: nil)
                     trashed.append(url)
+                    trashedBytes += size
                 } catch {
                     failed.append(url.path)
                 }
             }
-            return (trashed, failed, freed)
+            return (trashed, failed, trashedBytes)
         }.value
     }
 
@@ -188,15 +196,18 @@ final class SpaceInsightModel: ObservableObject {
         guard let url = rootURL else { return }
         scanTask?.cancel()
         scanFlag?.cancel()
+        scanGeneration += 1
+        let generation = scanGeneration
         let flag = CancellationFlag()
         scanFlag = flag
+        let targetMode = mode
         scannedCount = 0
-        errorMessage = nil
 
         scanTask = Task { [weak self] in
             guard let self else { return }
+            guard self.scanGeneration == generation else { return }
             self.isScanning = true
-            switch self.mode {
+            switch targetMode {
             case .largest:
                 let items = await self.scanner.scanLargeFiles(
                     at: url,
@@ -204,17 +215,17 @@ final class SpaceInsightModel: ObservableObject {
                     isCancelled: { flag.isCancelled },
                     onProgress: { [weak self] processed in
                         Task { @MainActor [weak self] in
-                            self?.scannedCount = processed
+                            guard let self, self.scanGeneration == generation else { return }
+                            self.scannedCount = processed
                         }
                     }
                 )
-                guard !flag.isCancelled else {
-                    await MainActor.run { [weak self] in self?.isScanning = false }
-                    return
-                }
                 await MainActor.run { [weak self] in
-                    self?.largestFiles = items
-                    self?.isScanning = false
+                    guard let self, self.scanGeneration == generation, !flag.isCancelled else { return }
+                    self.largestFiles = items
+                    self.selectedLargeFileIDs = []
+                    self.completedModes.insert(targetMode)
+                    self.isScanning = false
                 }
             case .duplicates:
                 let groups = await self.scanner.scanDuplicates(
@@ -222,17 +233,16 @@ final class SpaceInsightModel: ObservableObject {
                     isCancelled: { flag.isCancelled },
                     onProgress: { [weak self] processed in
                         Task { @MainActor [weak self] in
-                            self?.scannedCount = processed
+                            guard let self, self.scanGeneration == generation else { return }
+                            self.scannedCount = processed
                         }
                     }
                 )
-                guard !flag.isCancelled else {
-                    await MainActor.run { [weak self] in self?.isScanning = false }
-                    return
-                }
                 await MainActor.run { [weak self] in
-                    self?.duplicateGroups = groups
-                    self?.isScanning = false
+                    guard let self, self.scanGeneration == generation, !flag.isCancelled else { return }
+                    self.duplicateGroups = groups
+                    self.completedModes.insert(targetMode)
+                    self.isScanning = false
                 }
             }
         }
@@ -241,6 +251,8 @@ final class SpaceInsightModel: ObservableObject {
     func cancelScan() {
         scanTask?.cancel()
         scanFlag?.cancel()
+        // 递增代次：旧任务的迟到完成回调（含取消分支）不得再写 isScanning / 结果数组
+        scanGeneration += 1
         isScanning = false
     }
 }

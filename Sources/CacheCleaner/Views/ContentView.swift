@@ -123,26 +123,28 @@ struct CacheCleanerView: View {
     }
 
     private var scanButtonTitle: String {
-        if model.isScanning { return "扫描中…" }
-        return model.items.isEmpty ? "开始扫描" : "重新扫描"
+        if model.isScanning { return "扫描中…".localized }
+        return model.items.isEmpty ? "开始扫描".localized : "重新扫描".localized
     }
 
     /// 清理确认文案：按废纸篓模式 + 跳过项数 + 系统缓存保护动态生成
     private var confirmMessage: String {
-        let base: String
+        var msg: String
         if model.useTrash {
-            base = "将把 \(model.selectedCount) 项缓存移入废纸篓，预计释放 \(model.selectedSizeString)。\n可在废纸篓中恢复，正在使用的 App 可能需要重启。"
+            msg = "将把 %lld 项缓存移入废纸篓，预计释放 %@。\n可在废纸篓中恢复，正在使用的 App 可能需要重启。"
+                .localized(Int64(model.selectedCount), model.selectedSizeString)
         } else {
-            base = "将删除 \(model.selectedCount) 项缓存，预计释放 \(model.selectedSizeString)。\n此操作不可撤销，正在使用的 App 可能需要重启。"
+            msg = "将删除 %lld 项缓存，预计释放 %@。\n此操作不可撤销，正在使用的 App 可能需要重启。"
+                .localized(Int64(model.selectedCount), model.selectedSizeString)
         }
-        var msg = base
         let skipped = model.selectedSkippedCount
         if skipped > 0 {
-            msg += "\n其中 \(skipped) 项（运行中/白名单）将被跳过，实际清理 \(model.selectedCount - skipped) 项。"
+            msg += "\n" + "其中 %lld 项（运行中/白名单）将被跳过，实际清理 %lld 项。"
+                .localized(Int64(skipped), Int64(model.selectedCount - skipped))
         }
         let system = model.selectedSystemCount
         if !model.useTrash && model.forceTrashForSystem && system > 0 {
-            msg += "\n其中 \(system) 项系统缓存仍会移入废纸篓（可恢复）。"
+            msg += "\n" + "其中 %lld 项系统缓存仍会移入废纸篓（可恢复）。".localized(Int64(system))
         }
         return msg
     }
@@ -161,7 +163,7 @@ struct CacheCleanerView: View {
             Circle()
                 .fill(model.permissionState == .granted ? Color.green : Color.red)
                 .frame(width: 8, height: 8)
-            Text(model.permissionState == .granted ? "已授权" : "未授权")
+            Text((model.permissionState == .granted ? "已授权" : "未授权").localized)
                 .font(.system(size: fontSize - 2))
                 .foregroundStyle(.secondary)
         }
@@ -234,7 +236,7 @@ struct CacheCleanerView: View {
                 HStack {
                     Picker("展示方式", selection: $model.displayMode) {
                         ForEach(CacheCleanerModel.CacheDisplayMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
+                            Text(mode.label).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)

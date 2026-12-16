@@ -15,12 +15,7 @@ struct SpaceInsightView: View {
             Divider()
             content
         }
-        .alert("扫描失败", isPresented: alertPresented) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(model.errorMessage ?? "未知错误")
-        }
-        .alert("删除到大文件废纸篓？", isPresented: $confirmDeleteLargest) {
+        .alert("删除大文件到废纸篓？", isPresented: $confirmDeleteLargest) {
             Button("删除 \(model.selectedLargeFiles.count) 个文件", role: .destructive) {
                 model.trashSelectedLargeFiles()
             }
@@ -74,18 +69,25 @@ struct SpaceInsightView: View {
         .padding(12)
     }
 
+    /// Picker 通过自定义 Binding 调 `selectMode`：绑定设值先改 mode，再触发补扫。
+    /// 旧实现让 Picker 直接写 `model.mode`，onChange 里再调用带 `guard mode != newMode` 的
+    /// switchMode，结果永远提前返回、切模式从来不会开扫。
+    private var modeSelection: Binding<SpaceInsightModel.Mode> {
+        Binding(
+            get: { model.mode },
+            set: { model.selectMode($0) }
+        )
+    }
+
     private var modePicker: some View {
-        Picker("", selection: $model.mode) {
+        Picker("", selection: modeSelection) {
             ForEach(SpaceInsightModel.Mode.allCases) { mode in
-                Text(mode.rawValue).tag(mode)
+                Text(mode.label).tag(mode)
             }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
         .frame(maxWidth: 320)
-        .onChange(of: model.mode) { newMode in
-            model.switchMode(newMode)
-        }
     }
 
     @ViewBuilder
@@ -223,13 +225,6 @@ struct SpaceInsightView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var alertPresented: Binding<Bool> {
-        Binding(
-            get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
-        )
     }
 
     private var cleanupPresented: Binding<Bool> {

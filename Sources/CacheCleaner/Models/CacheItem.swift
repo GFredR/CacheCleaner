@@ -9,6 +9,8 @@ enum CacheCategory: String, CaseIterable, Identifiable {
     case ai = "AI 产物"
 
     var id: String { rawValue }
+    /// 展示用本地化名称（rawValue 中文即查表 key）
+    var displayName: String { rawValue.localized }
 
     var systemImage: String {
         switch self {

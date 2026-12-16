@@ -68,4 +68,45 @@ final class AppGroupTests: XCTestCase {
         XCTAssertEqual(m2.displayMode, .app, "应持久化选择")
         defaults.removeObject(forKey: "cacheDisplayMode")
     }
+
+    // 回归：组头一键勾选曾把谨慎项（AI 对话记录）一并勾上，违反「谨慎项只能手动勾选」
+    func testToggleGroupSkipsCautiousItems() {
+        let model = CacheCleanerModel()
+        let safe = CacheItem(url: URL(fileURLWithPath: "/a/safe"), name: "Claude Code",
+                             category: .ai, bundleID: "ai:claude-code", size: 100)
+        let cautious = CacheItem(url: URL(fileURLWithPath: "/a/projects"), name: "Claude Code",
+                                 category: .ai, bundleID: "ai:claude-code", size: 500, isCautious: true)
+        model.items = [safe, cautious]
+        let group = model.appGroups[0]
+
+        model.toggleGroup(group)
+        XCTAssertTrue(model.selectedIDs.contains(safe.id), "安全项应被整组勾选")
+        XCTAssertFalse(model.selectedIDs.contains(cautious.id), "谨慎项绝不能被组头一键勾选")
+        XCTAssertEqual(model.selectedSize, 100, "选中体积只应计入安全项")
+        XCTAssertEqual(model.selectionState(group), .all, "可批量勾选项全选即 all")
+
+        model.toggleGroup(group)
+        XCTAssertEqual(model.selectedCount, 0)
+        XCTAssertEqual(model.selectionState(group), .none)
+    }
+
+    // 回归：部分选中时再点组头，旧实现会重复累加已选项的 size（100 → 400）
+    func testToggleGroupFromPartialDoesNotDoubleCountSize() {
+        let model = CacheCleanerModel()
+        let a = CacheItem(url: URL(fileURLWithPath: "/a/c1"), name: "Xcode", category: .application,
+                          bundleID: "dt.xcode", size: 100)
+        let b = CacheItem(url: URL(fileURLWithPath: "/a/c2"), name: "Xcode", category: .developer,
+                          bundleID: "dt.xcode", size: 200)
+        model.items = [a, b]
+        let group = model.appGroups[0]
+
+        model.toggleSelection(a)
+        XCTAssertEqual(model.selectionState(group), .partial)
+        XCTAssertEqual(model.selectedSize, 100)
+
+        model.toggleGroup(group)
+        XCTAssertEqual(model.selectedCount, 2)
+        XCTAssertEqual(model.selectedSize, 300, "补齐选中时只能累加未选项，不能重复计入已选项")
+        XCTAssertEqual(model.selectionState(group), .all)
+    }
 }

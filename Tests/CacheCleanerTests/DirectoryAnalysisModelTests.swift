@@ -237,4 +237,25 @@ final class DirectoryAnalysisModelTests: XCTestCase {
         XCTAssertEqual(model.selectedIDs.count, 1, "失败项应保留勾选供重试")
         XCTAssertTrue((model.cleanReport ?? "").contains("删除失败"), "报告应说明有失败项")
     }
+
+    // 「更换目录」走 reset()：清空 rootURL/files/tree 的同时必须清理选中与统计缓存
+    func testResetClearsStaleState() async throws {
+        try makeFile("a.tmp")
+        try makeFile("b.log")
+        let model = DirectoryAnalysisModel()
+        model.analyze(tempRoot)
+        await waitForScan(model)
+        XCTAssertEqual(model.selectedCount, 2)
+        XCTAssertGreaterThan(model.totalSize, 0)
+
+        model.reset()
+        XCTAssertNil(model.rootURL)
+        XCTAssertTrue(model.files.isEmpty)
+        XCTAssertTrue(model.tree.isEmpty)
+        XCTAssertEqual(model.selectedCount, 0)
+        XCTAssertEqual(model.selectedSize, 0)
+        XCTAssertEqual(model.totalSize, 0)
+        XCTAssertEqual(model.count(of: .safeToClean), 0)
+        XCTAssertFalse(model.isScanning)
+    }
 }

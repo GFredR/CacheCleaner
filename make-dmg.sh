@@ -12,7 +12,12 @@ DIST_DIR="${DIST_DIR:-${ROOT_DIR}-dist}"
 mkdir -p "$DIST_DIR"
 
 APP_NAME="CacheCleaner"
-VERSION="1.1.1"
+# 版本号单一来源：从 build-app.sh 读取，避免两个脚本各自写死导致 dmg 文件名与 App 版本不一致
+VERSION="$(sed -n 's/^VERSION="\(.*\)"/\1/p' build-app.sh | head -1)"
+if [ -z "$VERSION" ]; then
+    echo "✗ 无法从 build-app.sh 读取 VERSION" >&2
+    exit 1
+fi
 DMG_NAME="${APP_NAME}-${VERSION}.dmg"
 APP_DIR="$DIST_DIR/$APP_NAME.app"
 DMG_STAGING="$DIST_DIR/dmg-staging"

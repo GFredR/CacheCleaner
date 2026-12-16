@@ -14,12 +14,13 @@
 
 ## 已标注的部分
 
-代码里有 **7 处 `accessibilityLabel` + 2 处 `accessibilityHint`**（实测），覆盖这些控件：
+代码里有 **9 处 `accessibilityLabel` + 2 处 `accessibilityHint`**（实测），覆盖这些控件：
 
 | 控件 | 标注内容 |
 |---|---|
 | 设置按钮（缓存清理页 / 目录分析页各一） | 「设置」+ 提示「打开字体大小、白名单、主题等设置」 |
-| 按应用聚合的组勾选框 | 「勾选整组〈应用名〉」 |
+| 按应用聚合的组勾选框 | 「勾选整组〈应用名〉」（不包含需手动勾选的谨慎项） |
+| 按应用聚合的折叠/展开按钮 | 「折叠 / 展开分组〈应用名〉」 |
 | 单个缓存项勾选框 | 「勾选 / 取消勾选〈条目名〉」（随状态变） |
 | 分类色条 | 分类名（如「缓存」「日志」） |
 | 空间洞察的文件行选择 | 「选择 / 取消选择〈文件名〉」 |
@@ -62,12 +63,13 @@ If you hit a problem with VoiceOver, please open an issue — it would be the fi
 
 ## What is annotated
 
-There are **7 `accessibilityLabel` and 2 `accessibilityHint` uses** (measured):
+There are **9 `accessibilityLabel` and 2 `accessibilityHint` uses** (measured):
 
 | Control | Label |
 |---|---|
 | Settings button (cleanup tab / analysis tab) | "Settings" + hint about font size, whitelist, theme |
-| "Select whole app" checkbox | "Select group 〈app name〉" |
+| "Select whole app" checkbox | "Select group 〈app name〉" (cautious items excluded) |
+| Group collapse/expand button | "Collapse / Expand group 〈app name〉" |
 | Per-item checkbox | "Select / Deselect 〈item〉" (changes with state) |
 | Category colour bar | category name (e.g. "Caches", "Logs") |
 | Space Insight file row selection | "Select / Deselect 〈filename〉" |

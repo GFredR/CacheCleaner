@@ -31,8 +31,11 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `CacheItem.swift` | 缓存清理页的单条缓存：URL、名称、分类、大小、运行中/白名单标记 |
+| `CacheItem.swift` | 缓存清理页的单条缓存：URL、名称、分类（`displayName` 本地化标签）、大小、运行中/白名单/谨慎标记 |
 | `ImportanceLevel.swift` | 三级重要性（绿/黄/红）+ `ImportanceClassifier` 集中式分类规则 |
+| `DirectoryNode.swift` | 目录树节点 + `DirectoryTreeBuilder`（O(n·depth) 分组建树） |
+| `CleanHistory.swift` | 清理历史条目（`freedBytes` 永久释放 / `trashedBytes` 移入废纸篓分开统计，旧记录解码兼容）+ UserDefaults 持久化与变更通知 |
+| `AppearanceMode.swift` | 外观模式（跟随系统/浅色/深色）与本地化标签 |
 
 ### Services
 
@@ -53,8 +56,9 @@
 | `DirectoryAnalysisModel.swift` | 目录扫描状态、按等级统计、绿色项默认勾选、文件级清理 |
 
 设置项（`skipRunningApps` / `useTrash` / 白名单）持久化在 `UserDefaults`：
-- `skipRunningApps`、`useTrash` 布尔
-- `whitelist` 字符串数组（路径前缀）
+- `skipRunningApps`、`useTrash`、`forceTrashForSystem` 布尔 —— 键名与默认值（全为 `true`）统一定义在 `AppSupport.swift` 的 `SafetyPreferences`，缓存清理页（`CacheCleanerModel`）与目录分析页（`@AppStorage(SafetyPreferences.useTrashKey)`）必须共用，禁止任一处另写默认值
+- `whitelist` 字符串数组（路径前缀，目录边界匹配）
+- `cleanHistory` JSON（最多 50 条，`CleanHistoryEntry` 兼容没有 `trashedBytes` 的旧记录）
 
 ## 3. 核心流程
 
@@ -69,15 +73,18 @@
        │    ├─ ~/Library/Containers/*/Data/Library/Caches → .sandbox
        │    ├─ ~/Library/Developer/Xcode/DerivedData/*     → .developer
        │    └─ AIArtifactScanner.discoverAIArtifacts()     → .ai（规则表命中且真实存在的目录）
+       ├─ 后台 detached：discoverCandidates + AppNameMapper 显示名全表解析（不阻塞主线程）
        ├─ 按 8 个一批 withTaskGroup 并行统计大小（可取消）
-       ├─ 过滤空缓存，bundle id → 显示名，标记运行中/白名单/谨慎
-       └─ 按大小降序发布到 UI
+       ├─ 过滤空缓存，标记运行中/白名单/谨慎
+       └─ 按大小降序发布到 UI（全部写回均校验扫描代次 scanGeneration）
 
 用户勾选 → 点击「清理所选」
   └─ CacheCleanerService.clean(items:toTrash:skipRunning:whitelist:)
-       ├─ 跳过运行中 / 白名单项
-       ├─ 删除目录内容（或移入废纸篓）
-       └─ 返回释放字节数与失败清单 → 生成清理报告
+       ├─ 跳过运行中 / 白名单项（白名单跳过不计入可重试）
+       ├─ 删除目录内容（或移入废纸篓）；按顶层条目统计成功删除的字节
+       ├─ 中途停止：未处理项记入 cancelledPaths，保留在列表与勾选中
+       └─ 返回 freedBytes（永久释放）/ trashedBytes（移入废纸篓）/
+          失败与部分删除清单 → 生成清理报告（区分两种口径）
 ```
 
 #### AI 产物（v1.2）
@@ -106,13 +113,15 @@
 扫描完成
   ├─ 按等级倒序（红→黄→绿）、同级按大小降序
   ├─ 默认勾选全部绿色（可清理）项
-  └─ 统计卡：红/黄/绿数量与大小
+  ├─ 统计卡：红/黄/绿数量与大小
+  └─ 旧扫描任务的进度/结果回调按 scanGeneration 丢弃；「更换目录」调用 reset() 清空全部派生状态
 
 用户点击「清理可清理项」
   └─ DirectoryAnalysisModel.cleanSelected(useTrash:)
-       ├─ 只处理勾选中的 .safeToClean 文件（红/黄不可勾选）
-       ├─ removeItem 或 trashItem
-       └─ 移除已删条目，生成释放报告
+       ├─ 白名单命中项跳过并告知
+       ├─ removeItem 或 trashItem（useTrash 默认来自共享 SafetyPreferences，为 true）
+       ├─ 永久删除计入 freedBytes；移入废纸篓计入 trashedBytes
+       └─ 移除已删条目，生成报告（废纸篓模式提示「清空废纸篓后释放」）
 ```
 
 ### 3.3 权限检测流程
@@ -141,9 +150,29 @@ UI 提供「重新检测」手动兜底。
 | 扫描批次并行（8 个） | 兼顾吞吐与文件系统 I/O 压力 |
 | SPM 可执行文件非 bundle | 入口处 `NSApp.setActivationPolicy(.regular)` 显式激活，否则无 Dock 图标 |
 
+### 3.4 空间洞察流程（v1.1 / v1.2.1）
+
+```
+SpaceInsightView Picker（自定义 Binding，不直接写 model.mode）
+  └─ SpaceInsightModel.selectMode(_:)
+       ├─ mode 变化；若该模式尚未完成过扫描 → cancelScan + startScan
+       ├─ 已扫描过的模式（即使结果为空）直接展示缓存，不重复扫描
+       └─ 扫描结果按 scanGeneration 校验后才写回（取消/切换不会串台）
+删除大文件 / 清理多余副本
+  └─ trashFiles（detached）：仅 trashItem 成功后才累计 trashedBytes
+       └─ DeleteReport 显示移入废纸篓数量与字节数（不算作已释放）
+```
+
+## 4.1 并发与状态一致性（v1.2.1）
+
+- 三个视图模型（`CacheCleanerModel` / `DirectoryAnalysisModel` / `SpaceInsightModel`）各自维护 `scanGeneration`：每次开始/取消扫描递增，所有 `MainActor` 写回与进度回调先校验代次，旧任务迟到结果一律丢弃。
+- `Task.detached` 不继承父任务取消，后台工作仍通过 `CancellationFlag` 协作取消；取消是「停止」语义时可保留部分结果（缓存清理扫描），重启扫描时必须由代次阻止旧结果覆盖新结果。
+- `AppNameMapper` 首次查询一次性建表并加锁，所有后台扫描共享；`DirectoryAnalyzer` 根路径 realpath 只计算一次。
+
 ## 5. 已知限制
 
 - `/Library/Caches` 系统级缓存未覆盖（需要 root 权限 helper 进程）
-- 目录分析为平面列表，深目录结构下层级感弱
 - 缓存「正在使用」判断基于 bundle id 匹配，部分非标准目录名匹配不到会视为非运行中
 - 分类器按扩展名/路径规则，无法理解文件真实内容（如伪装扩展名）
+- 空间洞察的「移入废纸篓」不真正释放磁盘空间，清空废纸篓后才释放（UI 与历史已分列显示）
+- 中文原文即本地化 key；动态拼接文案统一通过 `NSLocalizedString`/`String(format:)` 查表，需保证新增文案同时写入 `zh-Hans` 与 `en` 两张词表（`LocalizationTests` 强制键集合一致）

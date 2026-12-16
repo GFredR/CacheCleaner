@@ -4,7 +4,9 @@ import AppKit
 /// 目录分析：拖入任意目录，按重要性分级展示文件（红=重要 / 黄=谨慎 / 绿=可清理）
 struct DirectoryAnalysisView: View {
     @StateObject private var model = DirectoryAnalysisModel()
-    @AppStorage("useTrash") private var useTrash = false
+    // 与缓存清理页共用 SafetyPreferences 的键与默认值：
+    // 此前写死 false，新用户没有该键时目录分析会直接永久删除，绕过「默认移入废纸篓」保护
+    @AppStorage(SafetyPreferences.useTrashKey) private var useTrash = SafetyPreferences.useTrashDefault
     @AppStorage("fontSize") private var fontSize: Double = 13
     @State private var isTargeted = false
     @State private var showCleanConfirm = false
@@ -40,7 +42,7 @@ struct DirectoryAnalysisView: View {
             handleDrop(providers)
             return true
         }
-        .alert("清理失败", isPresented: errorPresented) {
+        .alert("无法分析目录", isPresented: errorPresented) {
             Button("好", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
@@ -54,7 +56,7 @@ struct DirectoryAnalysisView: View {
             Text(cleanConfirmText)
                 .font(.system(size: 12))
         }
-        .alert("⚠️ 确认删除重要/谨慎文件", isPresented: $showProtectedConfirm) {
+        .alert("确认删除重要或谨慎文件", isPresented: $showProtectedConfirm) {
             Button("取消", role: .cancel) {}
             Button("我确认，仍要删除", role: .destructive) {
                 model.cleanSelected(useTrash: useTrash)
@@ -162,10 +164,7 @@ struct DirectoryAnalysisView: View {
                 }
                 Spacer()
                 Button {
-                    model.cancelScan()
-                    model.rootURL = nil
-                    model.files = []
-                    model.tree = []
+                    model.reset()
                 } label: {
                     Label("更换目录", systemImage: "folder")
                         .font(.system(size: fontSize))
@@ -342,13 +341,13 @@ struct DirectoryAnalysisView: View {
 
     /// 扫描阶段标题
     private var scanTitleText: String {
-        model.scanPhase == .preparing ? "准备中…" : "正在扫描…"
+        model.scanPhase == .preparing ? "准备中…".localized : "正在扫描…".localized
     }
 
     /// 已处理 / 总数
     private var scanProgressDetailText: String {
-        guard model.totalFiles > 0 else { return "正在计算文件总数…" }
-        return "已处理 \(model.processedCount) / \(model.totalFiles) 个文件"
+        guard model.totalFiles > 0 else { return "正在计算文件总数…".localized }
+        return "已处理 %lld / %lld 个文件".localized(Int64(model.processedCount), Int64(model.totalFiles))
     }
 
     /// 预扫描阶段百分比
@@ -405,8 +404,8 @@ struct DirectoryAnalysisView: View {
     /// 清理按钮文案：选中受保护文件时显式提醒
     private var cleanButtonTitle: String {
         model.hasProtectedSelected
-            ? "清理选中项（含重要）"
-            : "清理可清理项"
+            ? "清理选中项（含重要）".localized
+            : "清理可清理项".localized
     }
 
     /// 清理入口：若选中了受保护(红/黄)文件则走强确认，否则统一走普通确认（废纸篓同样确认）
@@ -421,18 +420,19 @@ struct DirectoryAnalysisView: View {
     /// 清理确认文本：列出即将删除的具体可清理文件，避免用户基于不全信息删除
     private var cleanConfirmText: String {
         let count = model.selectedCount
-        var msg = "将删除 \(count) 个可清理文件，预计释放 \(model.selectedSizeString)。\n（重要/谨慎文件选中时需另外强确认，此弹窗不涉及）"
+        var msg = "将删除 %lld 个可清理文件，预计释放 %@。\n（重要/谨慎文件选中时需另外强确认，此弹窗不涉及）"
+            .localized(Int64(count), model.selectedSizeString)
         let items = model.files.filter {
             model.selectedIDs.contains($0.id) && $0.level == .safeToClean
         }
         guard !items.isEmpty else { return msg }
-        msg += "\n\n即将删除："
+        msg += "\n\n" + "即将删除：".localized
         let shown = items.prefix(15)
         for item in shown {
             msg += "\n  · \(item.relativePath)"
         }
         if items.count > 15 {
-            msg += "\n  · …等共 \(items.count) 项"
+            msg += "\n  · …等共 %lld 项".localized(Int64(items.count))
         }
         return msg
     }
@@ -440,14 +440,14 @@ struct DirectoryAnalysisView: View {
     /// 受保护(重要/谨慎)文件删除前的强硬确认：默认不含红/黄，除非用户主动勾选并二次确认
     private var protectedConfirmText: String {
         let list = model.selectedProtectedFiles
-        var msg = "你选中了 \(list.count) 个重要（红色）或谨慎（黄色）文件，这类文件通常不建议删除，可能会造成不可恢复的损失。\n"
-        msg += "仍要删除共 \(model.selectedCount) 个文件，预计释放 \(model.selectedSizeString) 吗？\n\n受保护文件将一并删除："
+        var msg = "你选中了 %lld 个重要（红色）或谨慎（黄色）文件，这类文件通常不建议删除，可能会造成不可恢复的损失。\n".localized(Int64(list.count))
+        msg += "仍要删除共 %lld 个文件，预计释放 %@ 吗？\n\n受保护文件将一并删除：".localized(Int64(model.selectedCount), model.selectedSizeString)
         let shown = list.prefix(15)
         for item in shown {
             msg += "\n  · [\(item.level.label)] \(item.relativePath)"
         }
         if list.count > 15 {
-            msg += "\n  · …等共 \(list.count) 个受保护文件"
+            msg += "\n  · …等共 %lld 个受保护文件".localized(Int64(list.count))
         }
         return msg
     }
@@ -459,8 +459,8 @@ struct DirectoryAnalysisView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "分析"
-        panel.message = "选择要分析的目录"
+        panel.prompt = "分析".localized
+        panel.message = "选择要分析的目录".localized
         panel.begin { response in
             if response == .OK, let url = panel.url {
                 model.analyze(url)

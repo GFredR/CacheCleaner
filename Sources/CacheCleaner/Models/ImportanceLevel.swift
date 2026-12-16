@@ -11,9 +11,9 @@ enum ImportanceLevel: Int, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .safeToClean: return "可清理"
-        case .cautious: return "谨慎"
-        case .important: return "重要"
+        case .safeToClean: return "可清理".localized
+        case .cautious: return "谨慎".localized
+        case .important: return "重要".localized
         }
     }
 

@@ -71,4 +71,27 @@ final class CleanHistoryTests: XCTestCase {
         CleanHistoryStore.clear()
         XCTAssertTrue(CleanHistoryStore.entries().isEmpty)
     }
+
+    // 废纸篓量独立存储，不与已释放量混淆
+    func testTrashedBytesPersistedSeparately() {
+        CleanHistoryStore.add(CleanHistoryEntry(
+            source: .cacheCleaner, useTrash: true,
+            freedBytes: 0, trashedBytes: 4096,
+            deletedCount: 2, failedCount: 0, skippedCount: 0
+        ))
+        let entry = CleanHistoryStore.entries().first
+        XCTAssertEqual(entry?.freedBytes, 0)
+        XCTAssertEqual(entry?.trashedBytes, 4096)
+    }
+
+    // 兼容 v1.2 及更早的旧 JSON（没有 trashedBytes 字段，不得解码失败丢历史）
+    func testLegacyEntryWithoutTrashedBytesDecodes() throws {
+        let json = """
+        [{"id":"11111111-1111-1111-1111-111111111111","timestamp":0,"source":"cacheCleaner","useTrash":true,"freedBytes":1024,"deletedCount":1,"failedCount":0,"skippedCount":0}]
+        """
+        let list = try JSONDecoder().decode([CleanHistoryEntry].self, from: Data(json.utf8))
+        XCTAssertEqual(list.count, 1)
+        XCTAssertEqual(list[0].freedBytes, 1024)
+        XCTAssertEqual(list[0].trashedBytes, 0, "旧记录无废纸篓字段时应默认 0")
+    }
 }

@@ -2,10 +2,10 @@
 
 > **macOS 磁盘缓存清理与目录分析工具** · 用 SwiftUI 写的小桌面 App
 
-> **🆕 最近更新 · v1.1.1**：**「移入废纸篓」改为默认开启** —— 删除可恢复，不再是可有可无的选项。v1.1 及更早默认关闭。
-> v1.1：空间洞察现已支持**勾选大文件删除到废纸篓**、**在 Finder 定位**、**一键清理多余副本**（二次确认 + 结果反馈）。按更新优先，完整记录见文末「版本历史」。
+> **🆕 最近更新 · v1.2.1**：修复审查发现的 12 项问题 —— 目录分析补齐「默认移入废纸篓」、空间洞察切「重复文件」真正开扫、按应用组勾选不再带走谨慎项、清理统计区分「永久释放 / 移入废纸篓」、补齐中英文词条与并发/性能修正。按更新优先，完整记录见文末「版本历史」。
+> v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表，会话记录标谨慎）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**（勾选删大文件 / Finder 定位 / 清理重复副本）、清理历史、按应用聚合。
 
-五件事做得专业：
+几件事做得专业：
 
 - **缓存清理**：扫 `~/Library/Caches`、`Containers/*/Data/Library/Caches`、`Xcode DerivedData`，按大小排序、分类色条、运行中保护、白名单、废纸篓可恢复；**按应用归并展示**，可一键勾选整个 App 的全部缓存
 - **AI 产物清理**（v1.2）：扫描 Claude Code、Claude 桌面版、Cursor、Windsurf、Trae、Codex CLI、Gemini CLI、Aider、Hugging Face，以及国产工具
@@ -18,7 +18,7 @@
 - **清理历史**：每次清理自动记录释放量与成败，累计统计让效果看得见
 - **清理反馈**：实时进度条（可中途停止）、失败原因分类（权限不足 / 文件被占用）、失败项保留勾选一键重试
 
-整个项目用 SwiftUI + AppKit 写，约 5,900 行 Swift 代码，单窗口、原生界面、本地化（中文 + 英文）。
+整个项目用 SwiftUI + AppKit 写，约 5,300 行 Swift 代码，单窗口、原生界面、本地化（中文 + 英文）。
 
 ---
 
@@ -91,13 +91,13 @@
 | 🌍 **i18n** | 中英文双语，系统切语言自动切换（SwiftUI LocalizedStringKey 查表） |
 | ♿ **无障碍** | 主要交互控件 `accessibilityLabel` 标注 |
 | 🌗 **主题切换** | 浅色 / 深色 / 跟随系统 3 档，macOS 13+ 即时生效（NSApp.appearance） |
-| 🧪 **测试** | 75 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合、大文件/重复文件扫描、清理历史、i18n、UserDefaults 持久化，以及三个安全开关的默认值 |
+| 🧪 **测试** | 99 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
 
 ---
 
 ## 📦 安装
 
-从 [Releases](https://github.com/GFredR/CacheCleaner/releases) 下载 `CacheCleaner-1.1.dmg`，双击打开后将 `CacheCleaner.app` 拖到右侧的「Applications」文件夹即可。
+从 [Releases](https://github.com/GFredR/CacheCleaner/releases) 下载最新 `CacheCleaner-1.2.1.dmg`，双击打开后将 `CacheCleaner.app` 拖到右侧的「Applications」文件夹即可。
 
 > ⚠️ 由于未做 Apple Developer 签名与公证（$99/年），首次打开请在「系统设置 → 隐私与安全性」点击「仍要打开」。
 
@@ -185,7 +185,7 @@ open CacheCleaner.app
 # 编译
 swift build
 
-# 跑测试（75 个用例）
+# 跑测试（99 个用例）
 swift test
 
 # 打 .app
@@ -211,7 +211,7 @@ CacheCleaner/
 │   ├── dmg-background.png                 # DMG 安装包背景
 │   ├── zh-Hans.lproj/                     # 中文翻译
 │   └── en.lproj/                          # 英文翻译
-├── Tests/CacheCleanerTests/               # 75 个单元测试
+├── Tests/CacheCleanerTests/               # 99 个单元测试
 ├── screenshots/                            # README 配图
 ├── docs/CODE_REVIEW.md                    # 全项目代码审查报告
 ├── build-app.sh / make-dmg.sh             # 打包脚本
@@ -238,6 +238,21 @@ CacheCleaner/
 ---
 
 ## 📝 版本历史
+
+### v1.2.1（2026-12-16）
+
+**修复**（v1.2 后全量审查 + 14 条回归测试补强，85 → 99）
+
+- ⚠️ **目录分析默认移入废纸篓失效**：`DirectoryAnalysisView` 的 `@AppStorage("useTrash")` 默认值写死 `false`，而新用户 UserDefaults 还没有该键 → 目录分析走永久删除，绕过 v1.1.1 的「默认安全」。现在三处入口共用 `SafetyPreferences` 的键与默认值（true），并加回归测试
+- ⚠️ **空间洞察切换到「重复文件」永远空列表**：Picker 先改 `model.mode`，`onChange` 里再调 `switchMode` 时 `guard mode != newMode` 永远提前返回。改为自定义 Binding 直接调用 `selectMode`，并记录已完成扫描的模式（切回缓存结果不重复扫）
+- ⚠️ **空间洞察删除失败的文件也被计入释放量**：统计移到 `trashItem` 成功之后；并区分「移入废纸篓」与「永久释放」
+- **按应用组头一键勾选不再带走谨慎项**：`toggleGroup` 跳过 `isCautious`（AI 对话记录）；顺带修复部分选中再点组头重复累加 `selectedSize` 的问题；分组支持折叠展开
+- **旧扫描任务回写覆盖新状态**：缓存清理、目录分析、空间洞察统一加扫描代次守卫（generation），取消/重扫后旧任务的迟到回调不再改状态；清理中途停止时未处理的项保留在列表与勾选中
+- **释放量统计口径**：部分删除按实际成功删除的顶层条目字节计；清空废纸篓/移入废纸篓分开记账；`CleanHistoryEntry` 新增可选 `trashedBytes`（旧记录解码兼容），清理历史页分列显示
+- **性能**：候选发现 + App 显示名解析移出主线程；`AppNameMapper` 一次性建 bundle id → 名称全表（不再每个未命中缓存项重扫 `/Applications`）；目录分析相对路径预计算根路径分量，不再逐文件 realpath
+- **国际化**：中英词表补齐 77 条缺失键并对齐两表（145 → 222 键）；确认/报告/标签等动态字符串改走本地化查表；新增词表一致性与未翻译检查测试
+- **零碎修复**：空间洞察提示标题错字、目录分析错误弹窗标题、移除空间洞察未使用的 errorMessage、白名单跳过不再算可重试、`selectedSkippedCount` 正确计入白名单、设置页改白名单即时刷新列表徽标、清理历史页改用通知刷新
+- **文档/发布**：`make-dmg.sh` 版本号改从 `build-app.sh` 单一来源读取（不再写死 1.1.1）；README/CONTRIBUTING/ARCHITECTURE/SECURITY/CODE_REVIEW 同步，新增 `docs/release-notes-v1.2.1.md`
 
 ### v1.2.0（2026-11-16）
 

@@ -6,49 +6,65 @@ struct AppGroupRowView: View {
     let group: CacheCleanerModel.AppGroup
     @ObservedObject var model: CacheCleanerModel
     let fontSize: Double
-    @State private var expanded = true
 
     var body: some View {
         VStack(spacing: 0) {
-            Button {
-                model.toggleGroup(group)
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: checkImageName)
-                        .font(.system(size: fontSize + 2))
-                        .foregroundStyle(checkImageName == "square" ? Color.secondary : Color.accentColor)
-
-                    Image(systemName: "folder.fill")
-                        .font(.system(size: fontSize + 2))
-                        .foregroundStyle(.teal)
-
-                    Text(group.name)
-                        .font(.system(size: fontSize, weight: .medium))
-                        .lineLimit(1)
-                    Text("\(group.items.count) 项")
-                        .font(.system(size: fontSize - 2))
+            HStack(spacing: 0) {
+                // 展开/折叠整组（此前 expanded 恒为 true，长分组无法收起）
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: fontSize - 2, weight: .semibold))
                         .foregroundStyle(.secondary)
-
-                    Spacer()
-                    Text(group.sizeString)
-                        .font(.system(size: fontSize).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: 84, alignment: .trailing)
+                        .frame(width: 18, height: 22)
+                        .contentShape(Rectangle())
                 }
-                .padding(.vertical, 4)
-                .background(
-                    Rectangle()
-                        .fill(groupTintColor)
-                )
-            }
-            .buttonStyle(.plain)
-            .help("勾选/取消整组")
-            .accessibilityLabel("勾选整组 \(group.name)")
-            .onHover { inside in
-                if inside {
-                    NSCursor.pointingHand.push()
-                } else {
-                    NSCursor.pop()
+                .buttonStyle(.plain)
+                .padding(.leading, 4)
+                .help(expanded ? "折叠此分组" : "展开此分组")
+                .accessibilityLabel(expanded ? "折叠分组 \(group.name)" : "展开分组 \(group.name)")
+
+                Button {
+                    model.toggleGroup(group)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: checkImageName)
+                            .font(.system(size: fontSize + 2))
+                            .foregroundStyle(checkImageName == "square" ? Color.secondary : Color.accentColor)
+
+                        Image(systemName: "folder.fill")
+                            .font(.system(size: fontSize + 2))
+                            .foregroundStyle(.teal)
+
+                        Text(group.name)
+                            .font(.system(size: fontSize, weight: .medium))
+                            .lineLimit(1)
+                        Text("\(group.items.count) 项")
+                            .font(.system(size: fontSize - 2))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+                        Text(group.sizeString)
+                            .font(.system(size: fontSize).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 84, alignment: .trailing)
+                    }
+                    .padding(.vertical, 4)
+                    .background(
+                        Rectangle()
+                            .fill(groupTintColor)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("勾选/取消整组（谨慎项需手动勾选，不参与整组批量选择）")
+                .accessibilityLabel("勾选整组 \(group.name)")
+                .onHover { inside in
+                    if inside {
+                        NSCursor.pointingHand.push()
+                    } else {
+                        NSCursor.pop()
+                    }
                 }
             }
 
@@ -63,6 +79,8 @@ struct AppGroupRowView: View {
             }
         }
     }
+
+    @State private var expanded = true
 
     private var checkImageName: String {
         switch model.selectionState(group) {
@@ -151,7 +169,7 @@ struct CacheRowView: View {
                     .font(.system(size: fontSize + 2))
                     .foregroundStyle(categoryColor)
                     .frame(width: 22)
-                    .accessibilityLabel(item.category.rawValue)
+                    .accessibilityLabel(item.category.displayName)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name)
@@ -184,7 +202,7 @@ struct CacheRowView: View {
                 }
 
                 // 实心分类徽标：强调「这是哪类缓存」
-                Text(item.category.rawValue)
+                Text(item.category.displayName)
                     .font(.system(size: fontSize - 2, weight: .medium))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)

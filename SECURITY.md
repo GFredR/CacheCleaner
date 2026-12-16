@@ -75,7 +75,7 @@ CacheCleaner 的功能是**删除缓存文件**。所以它的安全考量不是
 - **未沙盒化** ⇒ 见上文。
 - **权限检测会列举敏感目录**（只读目录名）⇒ 见上文。
 - **默认进废纸篓会占空间** ⇒ 清理完记得清废纸篓，否则「释放的空间」还占着。
-- **不做全盘扫描** ⇒ 只扫 `~/Library/Caches`、`Containers/*/Data/Library/Caches`、Xcode DerivedData，以及你手动指定分析的目录。
+- **不做全盘扫描** ⇒ 只扫 `~/Library/Caches`、`Containers/*/Data/Library/Caches`、Xcode DerivedData、`AIArtifactScanner.swift` 规则表里的已知 AI 工具目录（如 `~/.claude/...`、`~/.codex/...`、`~/.gemini/tmp`、`~/.trae/chat`、`~/Library/Application Support/{Claude,Cursor,Windsurf,Trae,WorkBuddy,Doubao,CodeBuddy}/...`、`~/.cache/huggingface/hub` 等，只收已知存在的目录），以及你手动指定分析的目录。`~/.workbuddy`（配置与记忆）、`~/.ollama`、`~/.ssh` 等禁区永不清理。
 
 ---
 
@@ -154,4 +154,4 @@ The attack surface here is small — a local tool, zero network, zero dependenci
 - **Not sandboxed** ⇒ see above.
 - **The permission check enumerates sensitive folders** (names only) ⇒ see above.
 - **Defaulting to Trash still consumes space** ⇒ empty the Trash afterwards, or the "freed" space isn't really free.
-- **No whole-disk scan** ⇒ it only looks at `~/Library/Caches`, `Containers/*/Data/Library/Caches`, Xcode DerivedData, and directories you explicitly hand it.
+- **No whole-disk scan** ⇒ it only looks at `~/Library/Caches`, `Containers/*/Data/Library/Caches`, Xcode DerivedData, known AI-tool directories listed in `AIArtifactScanner.swift` (e.g. `~/.claude/...`, `~/.codex/...`, `~/.gemini/tmp`, `~/.trae/chat`, `~/Library/Application Support/{Claude,Cursor,Windsurf,Trae,WorkBuddy,Doubao,CodeBuddy}/...`, `~/.cache/huggingface/hub`; only existing known directories are collected), and directories you explicitly hand it. Forbidden areas such as `~/.workbuddy` (config & memory), `~/.ollama`, `~/.ssh` are never cleaned.

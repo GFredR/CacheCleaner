@@ -102,13 +102,14 @@ struct SettingsView: View {
                     panel.canChooseFiles = false
                     panel.canChooseDirectories = true
                     panel.allowsMultipleSelection = true
-                    panel.prompt = "添加到白名单"
-                    panel.message = "选择一个或多个文件夹，其下缓存清理时将被跳过"
+                    panel.prompt = "添加到白名单".localized
+                    panel.message = "选择一个或多个文件夹，其下缓存清理时将被跳过".localized
                     if panel.runModal() == .OK {
                         // 选中即自动添加（用户预期：选了 = 保存了）
                         for url in panel.urls {
                             model.addWhitelist(url.path)
                         }
+                        model.refreshWhitelistFlags()
                         refresh()
                     }
                 }
@@ -136,6 +137,7 @@ struct SettingsView: View {
                             Spacer()
                             Button {
                                 model.removeWhitelist(path)
+                                model.refreshWhitelistFlags()
                                 refresh()
                             } label: {
                                 Image(systemName: "trash")
@@ -162,6 +164,7 @@ struct SettingsView: View {
             .replacingOccurrences(of: "~", with: FileManager.default.homeDirectoryForCurrentUser.path)
         guard !path.isEmpty else { return }
         model.addWhitelist(path)
+        model.refreshWhitelistFlags()
         newWhitelistPath = ""
         refresh()
     }

@@ -10,9 +10,9 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .system: return "跟随系统"
-        case .light: return "浅色"
-        case .dark: return "深色"
+        case .system: return "跟随系统".localized
+        case .light: return "浅色".localized
+        case .dark: return "深色".localized
         }
     }
 

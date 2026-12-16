@@ -26,6 +26,38 @@ final class CancellationFlag: @unchecked Sendable {
     }
 }
 
+/// 安全相关开关的键与默认值集中定义。
+/// 缓存清理页（CacheCleanerModel）和目录分析页（DirectoryAnalysisView 的 @AppStorage）
+/// 必须共用同一份默认值：任何一处写死 false 都会让「默认移入废纸篓」在某个入口悄悄失效。
+enum SafetyPreferences {
+    static let skipRunningAppsKey = "skipRunningApps"
+    static let useTrashKey = "useTrash"
+    static let forceTrashForSystemKey = "forceTrashForSystem"
+
+    /// 三个保护开关均安全优先：默认开启
+    static let skipRunningAppsDefault = true
+    static let useTrashDefault = true
+    static let forceTrashForSystemDefault = true
+
+    /// 按「已存储值 ?? 默认值」读取移入废纸篓开关（无副作用，供各入口复用）
+    static func storedUseTrash(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: useTrashKey) as? Bool ?? useTrashDefault
+    }
+}
+
+/// 运行时本地化辅助：中文原文即 key（与 SwiftUI LocalizedStringKey 查表方式一致），
+/// 供 ViewModel / Model 中动态拼接的字符串按表查询，避免 `Text(String)` 绕过本地化。
+extension String {
+    var localized: String {
+        NSLocalizedString(self, comment: "")
+    }
+
+    /// 带参数的格式化本地化：key 形如 "已选 %lld 项 · 可释放 %@"
+    func localized(_ args: CVarArg...) -> String {
+        String(format: NSLocalizedString(self, comment: ""), arguments: args)
+    }
+}
+
 /// 白名单持久化：缓存清理页与目录分析页共用同一份（UserDefaults）。
 /// 保证「用户设置的白名单」在两条删除路径下都是全局保护。
 enum WhitelistStore {

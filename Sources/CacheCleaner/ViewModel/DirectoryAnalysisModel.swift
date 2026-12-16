@@ -30,6 +30,8 @@ final class DirectoryAnalysisModel: ObservableObject {
 
     private var scanTask: Task<Void, Never>?
     private var scanFlag: CancellationFlag?
+    /// 扫描代次：每次 analyze/cancelScan 递增，旧任务的进度与结果回调据此丢弃
+    private var scanGeneration = 0
     private let analyzer = DirectoryAnalyzer()
 
     // MARK: - 统计
@@ -196,12 +198,14 @@ final class DirectoryAnalysisModel: ObservableObject {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else {
-            errorMessage = "请拖入一个文件夹目录"
+            errorMessage = "请拖入一个文件夹目录".localized
             return
         }
 
         scanTask?.cancel()
         scanFlag?.cancel()
+        scanGeneration += 1
+        let generation = scanGeneration
         files = []
         tree = []
         levelCounts = [:]
@@ -231,12 +235,13 @@ final class DirectoryAnalysisModel: ObservableObject {
                 isCancelled: { flag.isCancelled }
             ) { processed, estimated in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
+                    guard let self, self.scanGeneration == generation else { return }
                     self.countProgress = min(Double(processed) / Double(max(estimated, 1)), 1.0)
                 }
             }
             if Task.isCancelled || flag.isCancelled { return }
             await MainActor.run {
+                guard self.scanGeneration == generation else { return }
                 self.totalFiles = total
                 self.countProgress = 1.0
                 self.scanPhase = .scanning
@@ -247,14 +252,15 @@ final class DirectoryAnalysisModel: ObservableObject {
                 isCancelled: { flag.isCancelled }
             ) { processed, total, path in
                 Task { @MainActor [weak self] in
-                    self?.processedCount = processed
-                    self?.totalFiles = total
-                    self?.currentPath = path
+                    guard let self, self.scanGeneration == generation else { return }
+                    self.processedCount = processed
+                    self.totalFiles = total
+                    self.currentPath = path
                 }
             }
 
             await MainActor.run {
-                guard !Task.isCancelled && !flag.isCancelled else { return }
+                guard !Task.isCancelled && !flag.isCancelled, self.scanGeneration == generation else { return }
                 // 按重要性倒序（红在前）、同等级按大小降序
                 self.files = result.sorted {
                     if $0.level.order != $1.level.order {
@@ -278,7 +284,31 @@ final class DirectoryAnalysisModel: ObservableObject {
     func cancelScan() {
         scanTask?.cancel()
         scanFlag?.cancel()
+        // 递增代次：让取消后仍在收尾的旧任务回调全部失效
+        scanGeneration += 1
         isScanning = false
+    }
+
+    /// 清空本次分析状态（「更换目录」用）：不能只清 rootURL/files，否则选中数、统计卡、树节点缓存会残留
+    func reset() {
+        cancelScan()
+        rootURL = nil
+        rootName = ""
+        files = []
+        tree = []
+        selectedIDs = []
+        _selectedSize = 0
+        levelCounts = [:]
+        levelSizes = [:]
+        totalSize = 0
+        processedCount = 0
+        totalFiles = 0
+        countProgress = 0
+        currentPath = ""
+        scanPhase = .preparing
+        cleanReport = nil
+        errorMessage = nil
+        rebuildFolderMaps()
     }
 
     // MARK: - 选择
@@ -319,7 +349,7 @@ final class DirectoryAnalysisModel: ObservableObject {
         let skippedCount = targets.count - candidates.count
         // 所选文件全部命中白名单：不删除，但明确告知用户，而非静默返回
         guard !candidates.isEmpty else {
-            cleanReport = "所选 \(targets.count) 个文件均命中白名单，未删除任何文件"
+            cleanReport = "所选 %lld 个文件均命中白名单，未删除任何文件".localized(Int64(targets.count))
             return
         }
 
@@ -333,20 +363,23 @@ final class DirectoryAnalysisModel: ObservableObject {
             let result = await Task.detached(priority: .userInitiated) {
                 let fm = FileManager.default
                 var freed: Int64 = 0
+                var trashed: Int64 = 0
                 var failed: [String] = []
                 for file in candidates {
                     do {
                         if useTrash {
                             try fm.trashItem(at: file.url, resultingItemURL: nil)
+                            // 移入废纸篓 ≠ 释放空间：清空废纸篓后才真正释放，单独统计
+                            trashed += file.size
                         } else {
                             try fm.removeItem(at: file.url)
+                            freed += file.size
                         }
-                        freed += file.size
                     } catch {
                         failed.append(file.url.path)
                     }
                 }
-                return (freed: freed, failed: failed)
+                return (freed: freed, trashed: trashed, failed: failed)
             }.value
 
             await MainActor.run {
@@ -362,21 +395,27 @@ final class DirectoryAnalysisModel: ObservableObject {
                 self.rebuildFolderMaps()
                 self.isCleaning = false
 
-                let freedString = SizeFormatter.string(from: result.freed)
-                var report = result.failed.isEmpty
-                    ? "成功释放 \(freedString)"
-                    : "成功释放 \(freedString)，\(result.failed.count) 个文件删除失败（可能正在使用）"
+                var report: String
+                if useTrash {
+                    report = "已移入废纸篓 %@（清空废纸篓后释放）".localized(SizeFormatter.string(from: result.trashed))
+                } else {
+                    report = "成功释放 %@".localized(SizeFormatter.string(from: result.freed))
+                }
+                if !result.failed.isEmpty {
+                    report += "，%lld 个文件删除失败（可能正在使用）".localized(Int64(result.failed.count))
+                }
                 if skipped > 0 {
-                    report += "；\(skipped) 个文件命中白名单已跳过"
+                    report += "；%lld 个文件命中白名单已跳过".localized(Int64(skipped))
                 }
                 self.cleanReport = report
 
-                // 写入清理历史（成功释放了才算一条）
-                if result.freed > 0 {
+                // 写入清理历史（实际删掉或移入废纸篓了才算一条）
+                if result.freed > 0 || result.trashed > 0 {
                     CleanHistoryStore.add(CleanHistoryEntry(
                         source: .directoryAnalysis,
                         useTrash: useTrash,
                         freedBytes: result.freed,
+                        trashedBytes: result.trashed,
                         deletedCount: candidates.count - result.failed.count,
                         failedCount: result.failed.count,
                         skippedCount: skipped
