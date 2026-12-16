@@ -2,8 +2,10 @@ import SwiftUI
 import AppKit
 
 /// 主窗口：四个 Tab（缓存清理 / 空间洞察 / 目录分析 / 清理历史）
-struct ContentView: View {
-    var body: some View {
+public struct ContentView: View {
+    public init() {}
+
+    public var body: some View {
         TabView {
             CacheCleanerView()
                 .tabItem { Label("缓存清理", systemImage: "trash") }

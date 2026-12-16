@@ -2,7 +2,7 @@
 
 > **macOS 磁盘缓存清理与目录分析工具** · 用 SwiftUI 写的小桌面 App
 
-> **🆕 最近更新 · v1.2.1**：修复审查发现的 12 项问题 —— 目录分析补齐「默认移入废纸篓」、空间洞察切「重复文件」真正开扫、按应用组勾选不再带走谨慎项、清理统计区分「永久释放 / 移入废纸篓」、补齐中英文词条与并发/性能修正。按更新优先，完整记录见文末「版本历史」。
+> **🆕 最近更新 · v1.2.1**：修复审查发现的 12 项问题 —— 目录分析补齐「默认移入废纸篓」、空间洞察切「重复文件」真正开扫、按应用组勾选不再带走谨慎项、清理统计区分「永久释放 / 移入废纸篓」、补齐中英文词条与并发/性能修正；**工程结构迁移为标准 Xcode 工程**（`CacheCleaner.xcodeproj`）。按更新优先，完整记录见文末「版本历史」。
 > v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表，会话记录标谨慎）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**（勾选删大文件 / Finder 定位 / 清理重复副本）、清理历史、按应用聚合。
 
 几件事做得专业：
@@ -106,11 +106,18 @@
 ```bash
 git clone https://github.com/GFredR/CacheCleaner.git
 cd CacheCleaner
+
+# 方式一：Xcode 打开后直接 Run（⌘R）/ Test（⌘U）
+open CacheCleaner.xcodeproj
+
+# 方式二：命令行构建 / 测试 / 打包（.app 输出到仓库外 ../CacheCleaner-dist/）
+xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
+  -destination 'platform=macOS' build
 ./build-app.sh
-open CacheCleaner.app
+open ../CacheCleaner-dist/CacheCleaner.app
 ```
 
-需要 macOS 13+，Swift 5.9+。无第三方依赖，纯系统 API。
+需要 macOS 13+、Xcode 16+。无第三方依赖，纯系统 API。
 
 ---
 
@@ -181,47 +188,68 @@ open CacheCleaner.app
 
 ## 🛠️ 开发
 
+标准 Xcode 工程：`CacheCleaner.xcodeproj` 已入库、共享 scheme `CacheCleaner`，克隆后可直接 `open CacheCleaner.xcodeproj` 在 Xcode 里 Run / Test。`project.yml` 是 XcodeGen 描述（版本号、Bundle ID、target 与资源归属的唯一来源），改完重新 `xcodegen generate` 即可。
+
+| Target | 类型 | 职责 |
+| --- | --- | --- |
+| `CacheCleanerCore` | framework | 全部 Models / Services / ViewModel / Views 业务代码；内嵌进 App |
+| `CacheCleaner` | app | 仅 `CacheCleanerApp.swift` 入口 + `Info.plist` + 资源（`.lproj` / `Assets.xcassets`） |
+| `CacheCleanerTests` | 单元测试 | **非宿主**逻辑测试（链接 Core，不启动 App、不需要完全磁盘访问权限）；测试 bundle 自带词表资源 |
+
 ```bash
-# 编译
-swift build
+# 在 Xcode 打开（Run ⌘R / Test ⌘U）
+open CacheCleaner.xcodeproj
 
-# 跑测试（99 个用例）
-swift test
+# 命令行编译
+xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
+  -destination 'platform=macOS' build
 
-# 打 .app
+# 命令行测试（99 个用例）
+xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
+  -destination 'platform=macOS' test
+
+# 打 .app（Release · Universal 2 · ad-hoc 签名，输出到仓库外 ../CacheCleaner-dist/）
 ./build-app.sh
 
 # 打 .dmg（带背景图 + Finder 布局）
 ./make-dmg.sh
+
+# 修改 project.yml 后重新生成工程（需 XcodeGen：brew install xcodegen）
+xcodegen generate
+
+# 验证打包产物本地化资源真的可用（支持二进制 .strings）
+swift verify-app-bundle.swift ../CacheCleaner-dist/CacheCleaner.app
 ```
 
 **项目结构**：
 
 ```
 CacheCleaner/
+├── CacheCleaner.xcodeproj/                # 标准 Xcode 工程（含共享 scheme）
+├── project.yml                            # XcodeGen 描述（3 个 target、版本号、资源归属）
 ├── Sources/CacheCleaner/
-│   ├── CacheCleanerApp.swift              # App 入口 + 主题
-│   ├── Models/                            # CacheItem / ImportanceLevel / DirectoryNode
+│   ├── CacheCleanerApp.swift              # @main 入口 + 主题（App target 唯一源码）
+│   ├── Info.plist                         # App Info.plist（版本/图标/最低系统由构建设置注入）
+│   ├── Models/                            # CacheItem / ImportanceLevel / DirectoryNode / CleanHistory / AppearanceMode
 │   ├── Services/                          # Scanner / Cleaner / DirectoryAnalyzer / SizeFormatter / AppNameMapper / Permission
-│   ├── ViewModel/                         # 两个 @MainActor 视图模型
-│   └── Views/                             # SwiftUI 视图
-├── Resources/
-│   ├── AppIcon.png                        # 圆角矩形垃圾桶图标
-│   ├── donate-wechat.png                  # 收款码（带全图斜纹水印）
-│   ├── dmg-background.png                 # DMG 安装包背景
-│   ├── zh-Hans.lproj/                     # 中文翻译
-│   └── en.lproj/                          # 英文翻译
-├── Tests/CacheCleanerTests/               # 99 个单元测试
-├── screenshots/                            # README 配图
+│   ├── ViewModel/                         # 三个 @MainActor 视图模型
+│   ├── Views/                             # SwiftUI 视图
+│   └── Resources/
+│       ├── Assets.xcassets/               # AppIcon.appiconset（10 个尺寸）
+│       ├── zh-Hans.lproj/Localizable.strings
+│       └── en.lproj/Localizable.strings
+├── Tests/CacheCleanerTests/               # 99 个单元测试（非宿主）
+├── Resources/                             # 源图标 / 收款码 / DMG 背景图
+├── screenshots/                           # README 配图
 ├── docs/CODE_REVIEW.md                    # 全项目代码审查报告
-├── build-app.sh / make-dmg.sh             # 打包脚本
-├── Package.swift                          # SPM 描述
-└── .github/workflows/                     # CI：build + test
+├── build-app.sh / make-dmg.sh             # 打包脚本（xcodebuild + hdiutil）
+├── verify-app-bundle.swift                # 产物 i18n 验证脚本
+└── .github/workflows/                     # CI：xcodebuild build + test
 ```
 
 代码风格遵循 [iOS 完整项目开发全局规范](https://github.com/GFredR/workspace)（如不可访问可参考本地 `AGENTS.md`）。
 
-更多审查细节：见 [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md)（4 轮审查 + 已修复问题清单 + 实测验证记录 + 设计决策）。
+更多审查细节：见 [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md)（多轮审查记录 + 已修复问题清单 + 实测验证记录 + 设计决策）。
 
 ---
 
@@ -250,9 +278,10 @@ CacheCleaner/
 - **旧扫描任务回写覆盖新状态**：缓存清理、目录分析、空间洞察统一加扫描代次守卫（generation），取消/重扫后旧任务的迟到回调不再改状态；清理中途停止时未处理的项保留在列表与勾选中
 - **释放量统计口径**：部分删除按实际成功删除的顶层条目字节计；清空废纸篓/移入废纸篓分开记账；`CleanHistoryEntry` 新增可选 `trashedBytes`（旧记录解码兼容），清理历史页分列显示
 - **性能**：候选发现 + App 显示名解析移出主线程；`AppNameMapper` 一次性建 bundle id → 名称全表（不再每个未命中缓存项重扫 `/Applications`）；目录分析相对路径预计算根路径分量，不再逐文件 realpath
-- **国际化**：中英词表补齐 77 条缺失键并对齐两表（145 → 222 键）；确认/报告/标签等动态字符串改走本地化查表；新增词表一致性与未翻译检查测试
+- **国际化**：中英词表补齐 77 条缺失键并对齐两表（145 → 221 键）；确认/报告/标签等动态字符串改走本地化查表；新增词表一致性与未翻译检查测试
 - **零碎修复**：空间洞察提示标题错字、目录分析错误弹窗标题、移除空间洞察未使用的 errorMessage、白名单跳过不再算可重试、`selectedSkippedCount` 正确计入白名单、设置页改白名单即时刷新列表徽标、清理历史页改用通知刷新
-- **文档/发布**：`make-dmg.sh` 版本号改从 `build-app.sh` 单一来源读取（不再写死 1.1.1）；README/CONTRIBUTING/ARCHITECTURE/SECURITY/CODE_REVIEW 同步，新增 `docs/release-notes-v1.2.1.md`
+- **文档/发布**：`make-dmg.sh` 版本号改从已构建 App 的 Info.plist 读取（不再各自写死）；README/CONTRIBUTING/ARCHITECTURE/SECURITY/CODE_REVIEW 同步，新增 `docs/release-notes-v1.2.1.md`
+- **工程结构**：从 SwiftPM 包迁移为标准 Xcode 工程 —— 新增 `CacheCleaner.xcodeproj` + `project.yml`（XcodeGen 生成）；业务代码入 `CacheCleanerCore.framework`，App target 只留入口与资源，新增 `Info.plist` 与 `Assets.xcassets/AppIcon.appiconset`；99 个单测改为非宿主逻辑测试（不启动 App）；`build-app.sh` 改用 `xcodebuild` 产出 Universal 2；`verify-app-bundle.swift` 兼容二进制 `.strings`；移除 `Package.swift`
 
 ### v1.2.0（2026-11-16）
 
@@ -361,7 +390,7 @@ CacheCleaner/
 当前仅 macOS 平台，所有清理逻辑都用系统 API 实现（`FileManager` / `NSWorkspace`）。
 
 **SwiftUI 国际化是怎么做的？**
-用 `Localizable.strings`（中英文双语）+ Package.swift `defaultLocalization`。所有 UI 字面量都是 `Text("中文")` 形式，SwiftUI 在 macOS 13+ / Swift 5.9 自动推断为 `LocalizedStringKey` 查表，系统切首选语言即时切换，无需改任何代码。
+用 `Localizable.strings`（中英文双语，放在 `Sources/CacheCleaner/Resources/{zh-Hans,en}.lproj/`）+ 工程本地化区域（`project.yml` 的 `developmentLanguage: zh-Hans`）。所有 UI 字面量都是 `Text("中文")` 形式，SwiftUI 在 macOS 13+ / Swift 5.9 自动推断为 `LocalizedStringKey` 查表，系统切首选语言即时切换，无需改任何代码；动态拼接字符串走 `NSLocalizedString` / `String(format:)` 查主 bundle。
 
 ---
 

@@ -1,14 +1,14 @@
 import XCTest
 import SwiftUI
-@testable import CacheCleaner
+@testable import CacheCleanerCore
 
 final class LocalizationTests: XCTestCase {
 
-    /// 验证 .app bundle 同时包含中文与英文资源（SPM 已处理 resources）
+    /// 验证测试 bundle 同时包含中文与英文资源（资源同步编入测试 target，不启动 App 即可校验）
     func testBundleContainsBothLocalizations() {
-        let bundle = Bundle.module
+        let bundle = Bundle(for: LocalizationTests.self)
         let localizations = bundle.localizations
-        // SPM 自动规范化目录名为小写（zh-hans），运行时 SwiftUI 仍按 zh-Hans 匹配
+        // Xcode 可能按规范化名称打包（zh-Hans / zh-hans），运行时按 zh-Hans 匹配
         XCTAssertTrue(localizations.contains { $0.lowercased().contains("zh") },
                       "bundle 应包含中文资源，实际: \(localizations)")
         XCTAssertTrue(localizations.contains("en"),
@@ -17,17 +17,17 @@ final class LocalizationTests: XCTestCase {
 
     /// 验证翻译表查找：NSLocalizedString 直接查表
     func testChineseLookup() {
-        let bundle = Bundle.module
+        let bundle = Bundle(for: LocalizationTests.self)
         // 在中文 base 下查"缓存清理" → 应该返回中文
         let value = NSLocalizedString("缓存清理", bundle: bundle, value: "", comment: "")
-        // Bundle.module 默认用环境语言；环境是中文则返回"缓存清理"
+        // Bundle(for: LocalizationTests.self) 默认用环境语言；环境是中文则返回"缓存清理"
         XCTAssertFalse(value.isEmpty, "中文翻译应能查到，实际为空")
     }
 
     /// 验证英文翻译存在（通过 .strings 文件内容检查）
     func testEnglishTranslationExists() {
         // 用 Bundle(path: .lproj) 显式查英文翻译表
-        guard let enBundlePath = Bundle.module.path(forResource: "en", ofType: "lproj"),
+        guard let enBundlePath = Bundle(for: LocalizationTests.self).path(forResource: "en", ofType: "lproj"),
               let enBundle = Bundle(path: enBundlePath) else {
             XCTFail("找不到 en.lproj")
             return
@@ -40,12 +40,14 @@ final class LocalizationTests: XCTestCase {
     /// 中文环境返回"缓存清理"，英文环境返回"Cache Cleanup"，
     /// 只要不是 fallback 即证明查表生效，不因 CI runner 语言环境而失败）
     func testLocalizedStringKeyFromLiteral() {
-        let value = NSLocalizedString("缓存清理", bundle: Bundle.module, value: "MISS", comment: "")
+        let value = NSLocalizedString("缓存清理", bundle: Bundle(for: LocalizationTests.self), value: "MISS", comment: "")
         XCTAssertNotEqual(value, "MISS",
                           "key '缓存清理' 必须在当前 locale 的 bundle 中可查（不应返回 fallback）")
     }
 
     // MARK: - v1.2.1 审计：两表必须一一对应
+
+    private var resourceBundle: Bundle { Bundle(for: LocalizationTests.self) }
 
     private var stringsDir: URL {
         URL(fileURLWithPath: #filePath)

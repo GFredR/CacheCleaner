@@ -1,5 +1,5 @@
 import XCTest
-@testable import CacheCleaner
+@testable import CacheCleanerCore
 
 /// AI 产物规则表的禁区与一致性测试。
 ///

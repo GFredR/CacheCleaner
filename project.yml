@@ -1,0 +1,102 @@
+# XcodeGen 工程描述：CacheCleaner.xcodeproj 由此生成（xcodegen generate）。
+# 结构：CacheCleanerCore.framework（全部业务 / 视图代码）+ CacheCleaner.app（仅入口 + 资源 + 图标），
+# 单元测试以非宿主（逻辑测试）方式链接 Core，不启动 App、不依赖完全磁盘访问权限。
+# 版本号 / Bundle ID / 部署目标集中在这里，build-app.sh 与 make-dmg.sh 均从产物或本文件读取，不再各处写死。
+name: CacheCleaner
+options:
+  bundleIdPrefix: com.guofengrui
+  deploymentTarget:
+    macOS: "13.0"
+  developmentLanguage: zh-Hans
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    # 无 Apple Developer 账号：Sign to Run Locally（ad-hoc）。与发布方式（未公证）一致。
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+targets:
+  # 全部业务逻辑 + SwiftUI 视图放进框架；App 只保留 @main 入口与资源。
+  # 这样单元测试可以不设 TEST_HOST / BUNDLE_LOADER，独立运行，行为与原先 SwiftPM 测试一致。
+  CacheCleanerCore:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/CacheCleaner
+        excludes:
+          - Info.plist
+          - CacheCleanerApp.swift
+          - Resources
+    settings:
+      base:
+        PRODUCT_NAME: CacheCleanerCore
+        PRODUCT_BUNDLE_IDENTIFIER: com.guofengrui.cachecleaner.core
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+  CacheCleaner:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/CacheCleaner/CacheCleanerApp.swift
+      # .lproj 本地化、Assets.xcassets（AppIcon）必须留在 App 主 bundle：
+      # NSLocalizedString / SwiftUI LocalizedStringKey 默认查主 bundle
+      - path: Sources/CacheCleaner/Resources
+    dependencies:
+      - target: CacheCleanerCore
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: CacheCleaner
+        PRODUCT_BUNDLE_IDENTIFIER: com.guofengrui.cachecleaner
+        INFOPLIST_FILE: Sources/CacheCleaner/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.2.1"
+        CURRENT_PROJECT_VERSION: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 非沙盒 + 手动「完全磁盘访问」授权；不启用 Hardened Runtime，保持与原命令行产物一致
+        ENABLE_HARDENED_RUNTIME: NO
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+  CacheCleanerTests:
+    type: bundle.unit-test
+    platform: macOS
+    # 资源同时编进测试 bundle，LocalizationTests 用 Bundle(for:) 直接校验编译后的 .strings（含二进制 plist 格式）
+    sources:
+      - path: Tests/CacheCleanerTests
+      - path: Sources/CacheCleaner/Resources
+        excludes:
+          - Assets.xcassets
+    dependencies:
+      - target: CacheCleanerCore
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.guofengrui.cachecleaner.tests
+        GENERATE_INFOPLIST_FILE: YES
+        # Xcode 自带的 XCTest 框架按 macOS 14 构建：测试 target 用 14.0 部署目标避免 ld 版本回退警告
+        # （App / Core 仍保持 13.0 以支持 macOS 13）
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @loader_path/../Frameworks @loader_path/../../.."
+schemes:
+  CacheCleaner:
+    build:
+      targets:
+        CacheCleaner: all
+        CacheCleanerTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: CacheCleanerTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

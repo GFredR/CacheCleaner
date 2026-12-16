@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CacheCleanerCore
 
 @main
 struct CacheCleanerApp: App {
@@ -36,8 +37,7 @@ struct CacheCleanerApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // SPM 构建的 executable 是非 bundle 进程，需手动激活，
-        // 否则窗口不会自动前置、Dock 无图标
+        // 兼容直接运行可执行文件（如命令行启动）时也能前置窗口并显示 Dock 图标；Xcode 正常启动下无副作用
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }

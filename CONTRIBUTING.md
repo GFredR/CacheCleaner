@@ -45,8 +45,11 @@
 3. **本地跑通测试再推**（99 个用例）：
 
 ```bash
-swift test
+xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
+  -destination 'platform=macOS' test
 ```
+
+也可以在 Xcode 打开 `CacheCleaner.xcodeproj` 后按 ⌘U。
 
 4. 涉及界面的改动请附截图（改动前后各一）。
 
@@ -106,8 +109,11 @@ If something was deleted, **state at which step**: wrong selection, or the confi
 If you proceed: one branch, one concern per change · explain *what* and *why* · **run the tests before pushing**:
 
 ```bash
-swift test      # 99 cases
+xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
+  -destination 'platform=macOS' test      # 99 cases
 ```
+
+Or open `CacheCleaner.xcodeproj` in Xcode and press ⌘U.
 
 Include before/after screenshots for UI changes.
 

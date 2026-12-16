@@ -12,11 +12,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Swift version
-        run: swift --version
+      - name: Xcode version
+        run: xcodebuild -version
 
       - name: Build
-        run: swift build
+        run: |
+          xcodebuild -project CacheCleaner.xcodeproj \
+            -scheme CacheCleaner \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            build
 
       - name: Test
-        run: swift test
+        run: |
+          xcodebuild -project CacheCleaner.xcodeproj \
+            -scheme CacheCleaner \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            test

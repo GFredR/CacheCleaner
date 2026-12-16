@@ -1,5 +1,5 @@
 import XCTest
-@testable import CacheCleaner
+@testable import CacheCleanerCore
 
 final class DirectoryAnalyzerTests: XCTestCase {
 

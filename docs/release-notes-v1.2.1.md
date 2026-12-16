@@ -20,7 +20,7 @@
 
 ### 国际化
 
-- 中英词表补齐 77 条缺失键（145 → 222），两表键集合完全一致；确认、报告、标签等动态文案统一走本地化查表。
+- 中英词表补齐 77 条缺失键（145 → 221），两表键集合完全一致；确认、报告、标签等动态文案统一走本地化查表。
 - 新增词表一致性、未翻译检测、新增 key 存在性测试。
 
 ### 体验与零碎修复
@@ -31,13 +31,26 @@
 - 设置页增删白名单后即时刷新缓存列表徽标。
 - 清理历史页改为通知驱动刷新，不再只依赖 `onAppear`；「更换目录」统一走 `DirectoryAnalysisModel.reset()`。
 
+## 工程结构
+
+- 迁移为标准 Xcode 工程：新增 `CacheCleaner.xcodeproj`（共享 scheme `CacheCleaner`）与 `project.yml`（XcodeGen 描述，版本号/Bundle ID/资源归属的唯一来源）；移除 `Package.swift`。
+- Target 划分：`CacheCleanerCore.framework`（全部业务与视图代码）+ `CacheCleaner` App（仅 `CacheCleanerApp.swift` 入口、`Info.plist`、`Resources`）+ `CacheCleanerTests`（非宿主逻辑测试，链接并内嵌 Core）。
+- 资源迁移：新增 `Sources/CacheCleaner/Resources/Assets.xcassets/AppIcon.appiconset`（10 个尺寸，由 `Resources/AppIcon.png` 生成）与 `Sources/CacheCleaner/Info.plist`；`.lproj` 留在 App 主 bundle。
+- 开放必要 API 供 App 入口使用：`CacheCleanerModel`（`public init`）、`ContentView`、`SettingsView`、`AppearanceMode`（`colorScheme` / `nsAppearance`）。
+- 测试适配：`@testable import CacheCleanerCore`；`LocalizationTests` 改用 `Bundle(for:)` 读取测试 bundle 内的词表。
+- `build-app.sh` 改为 `xcodebuild`（Release、`ARCHS="arm64 x86_64"`、临时 DerivedData），硬校验 `.lproj`/内嵌框架/双架构/版本号。
+- `make-dmg.sh` 改为从已构建 App 的 `Info.plist` 读取版本号。
+- `verify-app-bundle.swift` 支持解析 Xcode 产出的二进制 `Localizable.strings`（`PropertyListSerialization`），文本格式回退兼容。
+- CI（`.github/workflows/build.yml`）从 `swift build`/`swift test` 改为 `xcodebuild build` / `xcodebuild test`。
+- 文档同步：README、CONTRIBUTING、docs/ARCHITECTURE.md、docs/CODE_REVIEW.md、docs/release-notes-v1.2.1.md。
+
 ## 构建与发布
 
-- `build-app.sh` 版本 `1.2.1`（`CFBundleVersion` 4）。
-- `make-dmg.sh` 版本号改为从 `build-app.sh` 读取，不再写死旧版本。
+- `CacheCleaner.app` 版本 `1.2.1`（`CFBundleVersion` 4）。
 - 文档同步：README、CONTRIBUTING、docs/ARCHITECTURE.md、SECURITY.md、docs/CODE_REVIEW.md。
 
 ## 验证
 
-- `swift build --disable-sandbox`：零警告
-- `swift test --disable-sandbox`：99/99 通过
+- `xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug -destination 'platform=macOS' build`：零源码警告
+- `xcodebuild ... test`：99/99 通过（xcresult：`passedTests=99, failedTests=0, skippedTests=0`）
+- `./build-app.sh` 产出 1.2.1 / `CFBundleVersion` 4 / `x86_64 arm64` / ad-hoc 签名；`verify-app-bundle.swift` 验证中英 221 条词表可用

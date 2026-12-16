@@ -12,13 +12,6 @@ DIST_DIR="${DIST_DIR:-${ROOT_DIR}-dist}"
 mkdir -p "$DIST_DIR"
 
 APP_NAME="CacheCleaner"
-# 版本号单一来源：从 build-app.sh 读取，避免两个脚本各自写死导致 dmg 文件名与 App 版本不一致
-VERSION="$(sed -n 's/^VERSION="\(.*\)"/\1/p' build-app.sh | head -1)"
-if [ -z "$VERSION" ]; then
-    echo "✗ 无法从 build-app.sh 读取 VERSION" >&2
-    exit 1
-fi
-DMG_NAME="${APP_NAME}-${VERSION}.dmg"
 APP_DIR="$DIST_DIR/$APP_NAME.app"
 DMG_STAGING="$DIST_DIR/dmg-staging"
 BG_PNG="Resources/dmg-background.png"
@@ -29,6 +22,15 @@ if [ ! -d "$APP_DIR" ]; then
     echo "→ $APP_DIR 不存在，先构建"
     ./build-app.sh
 fi
+
+# 版本号单一来源：已构建 App 的 Info.plist（源自 project.yml 的 MARKETING_VERSION），
+# 保证 dmg 文件名与 App 实际版本一致
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print:CFBundleShortVersionString' "$APP_DIR/Contents/Info.plist")"
+if [ -z "$VERSION" ]; then
+    echo "✗ 无法从 $APP_DIR/Contents/Info.plist 读取版本号" >&2
+    exit 1
+fi
+DMG_NAME="${APP_NAME}-${VERSION}.dmg"
 
 # 2. 生成 dmg 背景图
 if [ ! -f "$BG_PNG" ]; then

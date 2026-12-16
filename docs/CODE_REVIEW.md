@@ -150,7 +150,7 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 | 5 | 旧扫描任务回写覆盖新状态 | 三段异步扫描均无代次校验；取消分支还显式写 `isScanning = false` | 三个 ViewModel 引入 `scanGeneration`，所有 MainActor 写回/进度回调先校验代次；取消/重扫安全 |
 | 6 | 释放量口径失真 | 部分删除按整目录 `before` 计；移入废纸篓不算释放却写「已释放」；取消时未处理项被当成功移除 | `removeContents` 按顶层条目实际删除字节累计；`CleanResult` 拆分 `freedBytes` / `trashedBytes`；新增 `cancelledPaths`；清理历史与报告分列；旧历史记录解码兼容 |
 | 7 | 主线程 I/O 与 O(n²) 枚举 | `startScan` 的 `Task` 继承 `@MainActor`，候选发现与 `AppNameMapper`（逐 bundle id 全量遍历 App 且未命中不缓存）都在主线程；`DirectoryAnalyzer` 每文件 `realpath` | 候选发现 + 显示名解析移入 `Task.detached`；`AppNameMapper` 一次建全表并加锁；根路径分量预计算，仅首次不匹配才回退 realpath |
-| 8 | 国际化缺口 | 29 条界面字面量无词条；动态拼接文案以 `String` 传 `Text` 不走查表；中英表各有 1 条对方没有的键 | 补齐 77 条键（两表 145 → 222 键，键集合一致）；动态文案统一 `.localized` / `String(format:)` 查表；`LocalizationTests` 增加键集合一致、未翻译检测、代表 key 校验 |
+| 8 | 国际化缺口 | 29 条界面字面量无词条；动态拼接文案以 `String` 传 `Text` 不走查表；中英表各有 1 条对方没有的键 | 补齐 77 条键（两表 145 → 221 键，键集合一致）；动态文案统一 `.localized` / `String(format:)` 查表；`LocalizationTests` 增加键集合一致、未翻译检测、代表 key 校验 |
 | 9 | 版本/文档不同步 | `make-dmg.sh` 写死 1.1.1；README 测试数 75、行数 5,900、dmg 链接 1.1；ARCHITECTURE 仍称目录分析为平面列表；SECURITY 扫描范围未含 AI 产物 | `make-dmg.sh` 从 `build-app.sh` 读取 VERSION；版本升至 1.2.1；同步 README / CONTRIBUTING / ARCHITECTURE / SECURITY / 本文件，新增 `docs/release-notes-v1.2.1.md` |
 | 10 | 零碎缺陷 | 标题错字「删除到大文件废纸篓？」；扫描错误弹「清理失败」；`SpaceInsightModel.errorMessage` 死代码；分组 `expanded` 恒 true；白名单跳过算可重试；`selectedSkippedCount` 漏白名单；设置页加白名单不刷新徽标；清理历史仅 `onAppear` 刷新；目录分析「更换目录」直接改字段 | 逐项修复并补回归测试（详见 `docs/问题修复记录.md` 修复 29–40） |
 
@@ -160,5 +160,46 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 | --- | --- |
 | `swift build` | ✅ 零警告 |
 | `swift test` | ✅ **99/99 通过**（新增 SpaceInsightModelTests 3、Service 2、AppGroup 2、SafeDefaults 1、DirectoryAnalysisModel 1、CleanHistory 2、Localization 3） |
-| 中英词表 | ✅ 各 222 键，键集合完全一致，英文无照抄中文 |
+| 中英词表 | ✅ 各 221 键，键集合完全一致，英文无照抄中文 |
 | 已知限制 | 移至文末/ARCHITECTURE §5：废纸篓空间清空后才释放；目录分析跳过 .app 包内部等 |
+
+
+---
+
+## 九、工程结构迁移：SwiftPM → 标准 Xcode 工程（2026-12-16）
+
+### 背景
+
+项目原为 SwiftPM 包（`Package.swift` + `build-app.sh` 用 `swift build` 手工组装 `.app`）。要求在 Xcode 中按标准 App 工程打开、Run、Test。
+
+### 迁移内容
+
+| 项 | 迁移前 | 迁移后 |
+| --- | --- | --- |
+| 工程文件 | `Package.swift` | `CacheCleaner.xcodeproj`（共享 scheme）+ `project.yml`（XcodeGen 描述，入库） |
+| Target 结构 | 1 个可执行 target | `CacheCleanerCore.framework`（全部业务/视图）+ `CacheCleaner` app（仅入口 + 资源）+ `CacheCleanerTests`（非宿主单测） |
+| App 元数据 | `build-app.sh` 内嵌 heredoc 生成 Info.plist | `Sources/CacheCleaner/Info.plist`（版本/包名/部署目标由构建设置注入） |
+| 图标 | `build-app.sh` 用 sips + iconutil 临时生成 icns | `Sources/CacheCleaner/Resources/Assets.xcassets/AppIcon.appiconset`（10 个尺寸），`ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon` |
+| 本地化 | SPM resources（`Bundle.module`） | `.lproj` 留在 App 主 bundle；测试 target 也编入词表，测试用 `Bundle(for:)` |
+| 测试 | `swift test`（SPM 自动生成资源访问器） | `xcodebuild test`（`@testable import CacheCleanerCore`，无 `TEST_HOST`） |
+| 打包 | `swift build --arch arm64 --arch x86_64` + 手工 cp | `xcodebuild -configuration Release ARCHS="arm64 x86_64"` + `ditto` + 硬校验（`.lproj`/框架/双架构/版本） |
+| DMG 版本 | 从 `build-app.sh` 文本 grep | 从已构建 App 的 `Info.plist` 读取 |
+| 产物校验 | 只按 UTF-8 文本读 `.strings` | `PropertyListSerialization` 兼容二进制 plist（Xcode 编译产物），文本格式回退兼容 |
+| CI | `swift build` / `swift test` | `xcodebuild build` / `xcodebuild test` |
+
+### 关键决策
+
+- **宿主测试（TEST_HOST）改为非宿主 + framework**：实测宿主单元测试会启动完整 App，而 App 启动后的 `PermissionService` 检测及无 GUI/未授权测试会话下，测试运行器在建立连接前挂起（`The test runner hung before establishing connection`；空白最小工程同样复现，确认与业务代码无关）。改为 Core framework 后单测独立运行、无需启动 App，行为与原 SwiftPM 测试一致。
+- **资源归属**：`NSLocalizedString` 与 SwiftUI `LocalizedStringKey` 默认查主 bundle，因此 `.lproj` 与 `Assets.xcassets` 必须属于 App target，而非 Core framework。
+- **公开 API 最小化**：App 入口只需 `CacheCleanerModel`（`public init`）、`ContentView`、`SettingsView`、`AppearanceMode`（`colorScheme` / `nsAppearance`）；其余类型保持 internal。
+
+### 验证
+
+| 项 | 结果 |
+| --- | --- |
+| `xcodebuild ... build`（Debug） | ✅ 零源码警告（仅 Xcode 工具链的 appintents 元数据提示） |
+| `xcodebuild ... test` | ✅ **99/99 通过**（12 个测试类，xcresult 统计与输出一致） |
+| `./build-app.sh` | ✅ 产出版本 1.2.1 / `CFBundleVersion` 4 / 架构 `x86_64 arm64` / ad-hoc 签名 |
+| `verify-app-bundle.swift`（Xcode 构建产物与旧文本产物） | ✅ localizations `["en","zh-Hans"]`，中英各 221 条，探针 key 命中 |
+| `codesign --verify --deep --strict` | ✅ valid on disk / satisfies its Designated Requirement |
+| 启动冒烟（直接执行 Release App 二进制） | ✅ 4 秒内存活，内嵌 `CacheCleanerCore.framework` 正常加载 |

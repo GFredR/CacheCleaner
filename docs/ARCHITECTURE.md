@@ -142,13 +142,14 @@ UI 提供「重新检测」手动兜底。
 
 | 决策 | 理由 |
 | --- | --- |
-| SPM 组织而非 xcodeproj | `open Package.swift` 即可在 Xcode 运行调试，免维护工程文件 |
+| 标准 Xcode 工程（`CacheCleaner.xcodeproj` + XcodeGen `project.yml`） | 直接 `open CacheCleaner.xcodeproj` 即可在 Xcode Run / Test / Archive；`project.yml` 集中 target、版本号、Bundle ID 与资源归属，避免手改 `project.pbxproj`；生成的工程文件入库，克隆即可用 |
+| 业务代码放 `CacheCleanerCore.framework` | 单测可不设宿主直接链接 Core 运行（不启动 App、不触发完全磁盘访问权限弹窗，CI 与无 GUI 会话稳定）；App target 只剩 `@main` 入口与资源。资源必须留在 App 主 bundle：`NSLocalizedString` / SwiftUI `Text` 默认查主 bundle |
 | 非沙盒 + 手动授权 | 沙盒 App 无法访问其他 App 的缓存目录，必须非沙盒 + FDA |
 | 删内容不删目录 | 缓存目录本身多为 App 预建，保留目录避免运行中 App 因句柄/重建异常 |
 | 只删「内容」+ 白名单 + 跳过运行中 | 三重防线，把误删风险压到最低 |
 | 分类规则集中单文件 | 规则是产品核心参数，集中便于调整与测试 |
 | 扫描批次并行（8 个） | 兼顾吞吐与文件系统 I/O 压力 |
-| SPM 可执行文件非 bundle | 入口处 `NSApp.setActivationPolicy(.regular)` 显式激活，否则无 Dock 图标 |
+| App 启动显式激活 + 单窗口 | `AppDelegate` 保留 `setActivationPolicy(.regular)` / `activate`（兼容命令行直接执行二进制）；`Window` 场景禁止 Cmd+N 多开，所有窗口共享同一 model |
 
 ### 3.4 空间洞察流程（v1.1 / v1.2.1）
 
@@ -169,6 +170,20 @@ SpaceInsightView Picker（自定义 Binding，不直接写 model.mode）
 - `Task.detached` 不继承父任务取消，后台工作仍通过 `CancellationFlag` 协作取消；取消是「停止」语义时可保留部分结果（缓存清理扫描），重启扫描时必须由代次阻止旧结果覆盖新结果。
 - `AppNameMapper` 首次查询一次性建表并加锁，所有后台扫描共享；`DirectoryAnalyzer` 根路径 realpath 只计算一次。
 
+## 4.2 工程结构与构建（v1.2.1 迁移）
+
+| 产物 / 步骤 | 说明 |
+| --- | --- |
+| `CacheCleaner.xcodeproj` | 标准 Xcode 工程（含共享 scheme `CacheCleaner`；由仓库根 `project.yml` 经 `xcodegen generate` 生成） |
+| `CacheCleanerCore.framework` | 除 `CacheCleanerApp.swift` 外的全部源码；`CacheCleanerApp` 依赖并内嵌 |
+| `CacheCleaner.app` | `CacheCleanerApp.swift` + `Info.plist` + `Resources`（`.lproj`、`Assets.xcassets`）；版本 `MARKETING_VERSION 1.2.1` / `CURRENT_PROJECT_VERSION 4`；ad-hoc 签名、非沙盒、不启用 Hardened Runtime |
+| `CacheCleanerTests.xctest` | 非宿主（无 `TEST_HOST` / `BUNDLE_LOADER`）；链接并内嵌 Core；测试 target 同样编入 `.lproj`，`LocalizationTests` 用 `Bundle(for:)` 校验编译后的词表 |
+| `./build-app.sh` | `xcodebuild -configuration Release ARCHS="arm64 x86_64"` 出 Universal 2 App，复制到仓库外 `../CacheCleaner-dist/`；硬校验 `.lproj`、内嵌框架、双架构、版本号，缺一失败 |
+| `./make-dmg.sh` | 从已构建 App 的 `Info.plist` 读版本号命名 DMG（单一来源） |
+| `verify-app-bundle.swift` | 用 `PropertyListSerialization` 读二进制 `.strings`（Xcode 产物），回退文本解析兼容旧产物 |
+
+为什么单测不宿主 App：宿主测试会启动完整 App 并触发 `PermissionService` 权限检测；无 GUI / 未授权环境里测试宿主会卡住（实测 `The test runner hung before establishing connection`）。非宿主测试覆盖全部模型 / 服务 / 视图模型逻辑；App 主 bundle 的资源可用性由 `verify-app-bundle.swift` 在构建产物上独立验证。
+
 ## 5. 已知限制
 
 - `/Library/Caches` 系统级缓存未覆盖（需要 root 权限 helper 进程）
@@ -176,3 +191,5 @@ SpaceInsightView Picker（自定义 Binding，不直接写 model.mode）
 - 分类器按扩展名/路径规则，无法理解文件真实内容（如伪装扩展名）
 - 空间洞察的「移入废纸篓」不真正释放磁盘空间，清空废纸篓后才释放（UI 与历史已分列显示）
 - 中文原文即本地化 key；动态拼接文案统一通过 `NSLocalizedString`/`String(format:)` 查表，需保证新增文案同时写入 `zh-Hans` 与 `en` 两张词表（`LocalizationTests` 强制键集合一致）
+- 单测为非宿主测试，不启动 App；本地化查找测试用测试 bundle（`Bundle(for:)`），App 主 bundle 的 `.lproj` 由 `verify-app-bundle.swift` 在打包产物上验证
+- 工程文件由 XcodeGen 生成：手改 `project.pbxproj` 会在下次 `xcodegen generate` 时被覆盖，应改 `project.yml`

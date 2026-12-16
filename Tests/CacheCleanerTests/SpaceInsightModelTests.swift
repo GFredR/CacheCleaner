@@ -1,5 +1,5 @@
 import XCTest
-@testable import CacheCleaner
+@testable import CacheCleanerCore
 
 /// 空间洞察模型回归测试（此前 0 个测试，模式切换/统计口径/竞态全靠手测）
 @MainActor

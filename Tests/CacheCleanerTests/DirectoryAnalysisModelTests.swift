@@ -1,5 +1,5 @@
 import XCTest
-@testable import CacheCleaner
+@testable import CacheCleanerCore
 
 /// 目录分析模型：默认勾选可清理项 + 文件夹三态勾选（折叠也能确认选中状态）
 @MainActor
@@ -215,7 +215,6 @@ final class DirectoryAnalysisModelTests: XCTestCase {
         try XCTSkipIf(getuid() == 0, "root 身份下只读目录仍可删除，用例不适用")
         try makeFile("sub/b.log")
         let subDir = tempRoot.appendingPathComponent("sub")
-        let filePath = subDir.appendingPathComponent("b.log").path
         // 父目录只读 → removeItem 无权限失败（还原权限供 tearDown 清理）
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: subDir.path)
         defer {

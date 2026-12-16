@@ -2,14 +2,16 @@ import SwiftUI
 import AppKit
 
 /// 设置窗口：通用（含外观字体/主题）+ 白名单
-struct SettingsView: View {
+public struct SettingsView: View {
     @EnvironmentObject var model: CacheCleanerModel
     @AppStorage("fontSize") private var fontSize: Double = 13
     @AppStorage("appearance") private var appearanceRaw: String = AppearanceMode.system.rawValue
     @State private var newWhitelistPath = ""
     @State private var whitelist: [String] = []
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         TabView {
             generalTab
                 .tabItem { Label("通用", systemImage: "gearshape") }
