@@ -347,14 +347,12 @@ public final class CacheCleanerModel: ObservableObject {
                     let size = sizes[i] ?? 0
                     if size <= 0 { continue } // 空缓存不展示
 
-                    let isRunning: Bool = cand.category == .developer
-                        ? xcodeRunning
-                        : CacheScanner.isCacheInUse(
-                            url: cand.url,
-                            bundleID: cand.bundleID,
-                            runningBundleIDs: running,
-                            nameTokens: nameTokens
-                        )
+                    let isRunning = CacheScanner.isCandidateInUse(
+                        cand,
+                        xcodeRunning: xcodeRunning,
+                        runningBundleIDs: running,
+                        nameTokens: nameTokens
+                    )
 
                     sum += size
                     results.append(CacheItem(

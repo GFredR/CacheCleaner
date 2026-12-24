@@ -2,8 +2,8 @@
 
 > **macOS 磁盘缓存清理与目录分析工具** · 用 SwiftUI 写的小桌面 App
 
-> **🆕 最近更新 · v1.2.1**：修复审查发现的 12 项问题 —— 目录分析补齐「默认移入废纸篓」、空间洞察切「重复文件」真正开扫、按应用组勾选不再带走谨慎项、清理统计区分「永久释放 / 移入废纸篓」、补齐中英文词条与并发/性能修正；**工程结构迁移为标准 Xcode 工程**（`CacheCleaner.xcodeproj`）。按更新优先，完整记录见文末「版本历史」。
-> v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表，会话记录标谨慎）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**（勾选删大文件 / Finder 定位 / 清理重复副本）、清理历史、按应用聚合。
+> **🆕 最近更新 · v1.3.0**：**开发者缓存清理** —— 规则表扫描 Xcode 离线文档 / SwiftUI 预览 / 真机符号缓存，以及 Gradle、Maven、uv、CocoaPods、npm 仓库缓存；真机符号与 Maven 本地仓库自动标「谨慎」不参与一键勾选。同时修复开发者缓存「运行中」误随 Xcode 状态标记、补齐工程引用与测试（109 个用例全绿）。按更新优先，完整记录见文末「版本历史」。
+> v1.2.1：修复审查 12 项 + 迁移标准 Xcode 工程；v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**、清理历史、按应用聚合。
 
 几件事做得专业：
 
@@ -12,13 +12,16 @@
   **WorkBuddy、豆包、CodeBuddy、千问 Code、Trae** 等遗留的缓存与会话记录。规则表驱动、只收已知路径；
   **对话记录等不可恢复内容自动标「谨慎」**，不参与一键勾选；`~/.workbuddy`（配置与记忆）、`~/.ollama`、
   豆包主 Profile、各工具配置目录一律列为禁区，绝不触碰
+- **开发者缓存清理**（v1.3）：扫描 Xcode 离线文档 / SwiftUI 预览缓存 / 真机符号缓存，以及 **Gradle、Maven、uv、
+  CocoaPods、npm** 的仓库缓存。规则表驱动、只收已知路径；**重建耗时的 DeviceSupport 类与可能含 `mvn install`
+  本地产物的 Maven 仓库自动标「谨慎」**，不参与一键勾选；Archives（上架存档）、模拟器设备数据、AVD 定义一律列为禁区，绝不触碰
 - **目录分析**：拖入任意文件夹，递归扫描 + **红黄绿三色分级**（重要 / 谨慎 / 可清理）+ 树形展开折叠 + 真实进度条
   （默认跳过 `.app` / `.bundle` 等包内部内容，只统计包外壳）
 - **空间洞察**：选任意目录，分析其中的**最大文件 Top 榜**与**重复文件组**；可勾选大文件删除到废纸篓、在 Finder 定位，并一键清理多余副本，定位并回收空间
 - **清理历史**：每次清理自动记录释放量与成败，累计统计让效果看得见
 - **清理反馈**：实时进度条（可中途停止）、失败原因分类（权限不足 / 文件被占用）、失败项保留勾选一键重试
 
-整个项目用 SwiftUI + AppKit 写，约 5,300 行 Swift 代码，单窗口、原生界面、本地化（中文 + 英文）。
+整个项目用 SwiftUI + AppKit 写，约 5,400 行 Swift 代码，单窗口、原生界面、本地化（中文 + 英文）。
 
 ---
 
@@ -91,13 +94,13 @@
 | 🌍 **i18n** | 中英文双语，系统切语言自动切换（SwiftUI LocalizedStringKey 查表） |
 | ♿ **无障碍** | 主要交互控件 `accessibilityLabel` 标注 |
 | 🌗 **主题切换** | 浅色 / 深色 / 跟随系统 3 档，macOS 13+ 即时生效（NSApp.appearance） |
-| 🧪 **测试** | 99 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
+| 🧪 **测试** | 109 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、开发者缓存规则表与禁区、开发者缓存「运行中」判定、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
 
 ---
 
 ## 📦 安装
 
-从 [Releases](https://github.com/GFredR/CacheCleaner/releases) 下载最新 `CacheCleaner-1.2.1.dmg`，双击打开后将 `CacheCleaner.app` 拖到右侧的「Applications」文件夹即可。
+从 [Releases](https://github.com/GFredR/CacheCleaner/releases) 下载最新 `CacheCleaner-1.3.0.dmg`，双击打开后将 `CacheCleaner.app` 拖到右侧的「Applications」文件夹即可。
 
 > ⚠️ 由于未做 Apple Developer 签名与公证（$99/年），首次打开请在「系统设置 → 隐私与安全性」点击「仍要打开」。
 
@@ -204,7 +207,7 @@ open CacheCleaner.xcodeproj
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
   -destination 'platform=macOS' build
 
-# 命令行测试（99 个用例）
+# 命令行测试（109 个用例）
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
   -destination 'platform=macOS' test
 
@@ -231,14 +234,14 @@ CacheCleaner/
 │   ├── CacheCleanerApp.swift              # @main 入口 + 主题（App target 唯一源码）
 │   ├── Info.plist                         # App Info.plist（版本/图标/最低系统由构建设置注入）
 │   ├── Models/                            # CacheItem / ImportanceLevel / DirectoryNode / CleanHistory / AppearanceMode
-│   ├── Services/                          # Scanner / Cleaner / DirectoryAnalyzer / SizeFormatter / AppNameMapper / Permission
+│   ├── Services/                          # Scanner / AIArtifactScanner / DevCacheScanner / Cleaner / DirectoryAnalyzer / SizeFormatter / AppNameMapper / Permission
 │   ├── ViewModel/                         # 三个 @MainActor 视图模型
 │   ├── Views/                             # SwiftUI 视图
 │   └── Resources/
 │       ├── Assets.xcassets/               # AppIcon.appiconset（10 个尺寸）
 │       ├── zh-Hans.lproj/Localizable.strings
 │       └── en.lproj/Localizable.strings
-├── Tests/CacheCleanerTests/               # 99 个单元测试（非宿主）
+├── Tests/CacheCleanerTests/               # 109 个单元测试（非宿主）
 ├── Resources/                             # 源图标 / 收款码 / DMG 背景图
 ├── screenshots/                           # README 配图
 ├── docs/CODE_REVIEW.md                    # 全项目代码审查报告
@@ -266,6 +269,18 @@ CacheCleaner/
 ---
 
 ## 📝 版本历史
+
+### v1.3.0（2026-12-24）
+
+**新增：开发者缓存清理**
+
+- 新增 `DevCacheScanner` 规则表（只收已知、真实存在的目录，按目录内容清空）：
+  - **Xcode**：`~/Library/Developer/Xcode/DocumentationCache`、`UserData/Previews`（可安全清理）；`iOS DeviceSupport`、`watchOS DeviceSupport`（重建耗时，标「谨慎」）
+  - **Gradle** `~/.gradle/caches`、**uv** `~/.cache/uv`、**CocoaPods** `~/.cocoapods/repos/trunk`、**npm** `~/.npm/_cacache`
+  - **Maven** `~/.m2/repository`：可能含 `mvn install` 安装的本地产物（无远端可重下），按「谨慎」处理，不参与一键勾选
+- **禁区**：Archives（上架存档）、CoreSimulator（模拟器设备与应用数据）、`.android`（AVD 定义）、`Application Support`、`Containers`、`Mobile Documents`、Gradle wrapper/daemon 等，规则表测试钉死、绝不入表
+- **「运行中」判定按来源分流**：只有 Xcode 自己的缓存（DerivedData 与 `dev:xcode` 组）跟随 Xcode 是否运行；Gradle/Maven/uv/CocoaPods/npm 不会因为 Xcode 开着就被标成「运行中」并从可勾选项里消失
+- **工程与测试**：`DevCacheScanner.swift` / `DevCacheScannerTests.swift` 纳入 Xcode 工程；新增规则表禁区、DeviceSupport/Maven 谨慎级、运行中判定与 discover 边界用例；测试 99 → 109
 
 ### v1.2.1（2026-12-16）
 

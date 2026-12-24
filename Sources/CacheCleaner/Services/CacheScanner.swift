@@ -18,7 +18,7 @@ final class CacheScanner {
 
     private let fileManager = FileManager.default
 
-    /// 发现所有候选缓存目录（用户级缓存 + 沙盒容器缓存 + Xcode DerivedData）
+    /// 发现所有候选缓存目录（用户级缓存 + 沙盒容器缓存 + Xcode DerivedData + 开发者缓存）
     func discoverCandidates() -> [ScanCandidate] {
         var candidates: [ScanCandidate] = []
         let home = fileManager.homeDirectoryForCurrentUser
@@ -69,6 +69,9 @@ final class CacheScanner {
 
         // 4. AI 工具遗留产物（规则表驱动，只收已知存在的目录）
         candidates.append(contentsOf: AIArtifactScanner.discoverAIArtifacts(home: home))
+
+        // 5. 开发者缓存（规则表驱动：Xcode 符号/文档/预览，Gradle/Maven/uv/CocoaPods/npm）
+        candidates.append(contentsOf: DevCacheScanner.discoverDevCaches(home: home))
 
         return candidates
     }
@@ -131,6 +134,28 @@ final class CacheScanner {
             if let bid = app.bundleIdentifier?.lowercased() { tokens.insert(bid) }
         }
         return tokens
+    }
+
+    /// 扫描阶段的「运行中」判定（按候选来源分流）。
+    /// - Xcode 自己的缓存（DerivedData 与 `dev:xcode` 规则项）跟随 Xcode 是否运行；
+    /// - 其它开发者工具缓存（Gradle/Maven/uv/CocoaPods/npm）与 Xcode 运行状态无关，不标运行中；
+    /// - 其余缓存仍按 `isCacheInUse` 用运行中 App 的 bundle id / 名称片段判断。
+    static func isCandidateInUse(
+        _ candidate: ScanCandidate,
+        xcodeRunning: Bool,
+        runningBundleIDs: Set<String>,
+        nameTokens: Set<String>
+    ) -> Bool {
+        if candidate.category == .developer {
+            let isXcodeOwned = candidate.bundleID == nil || candidate.bundleID == DevCacheScanner.xcodeGroupID
+            return isXcodeOwned ? xcodeRunning : false
+        }
+        return isCacheInUse(
+            url: candidate.url,
+            bundleID: candidate.bundleID,
+            runningBundleIDs: runningBundleIDs,
+            nameTokens: nameTokens
+        )
     }
 
     /// 判断一个缓存目录是否正被某个运行中的 App 使用。

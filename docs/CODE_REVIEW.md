@@ -203,3 +203,31 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 | `verify-app-bundle.swift`（Xcode 构建产物与旧文本产物） | ✅ localizations `["en","zh-Hans"]`，中英各 221 条，探针 key 命中 |
 | `codesign --verify --deep --strict` | ✅ valid on disk / satisfies its Designated Requirement |
 | 启动冒烟（直接执行 Release App 二进制） | ✅ 4 秒内存活，内嵌 `CacheCleanerCore.framework` 正常加载 |
+
+---
+
+## 十、开发者缓存功能审查（2026-12-24 · v1.3.0）
+
+> 审查范围：未提交的开发者缓存改动（`DevCacheScanner.swift` / `DevCacheScannerTests.swift` / `CacheScanner.swift` / 文档）
+> 基线：修复后 `xcodebuild build` 零警告，`xcodebuild test` **109/109 通过**
+
+| # | 问题 | 根因 | 修复 |
+| --- | --- | --- | --- |
+| 1 | 工作区无法编译 | 新增 `DevCacheScanner.swift` 未进 `CacheCleaner.xcodeproj`（未重新 `xcodegen generate`），`CacheScanner.swift` 报 cannot find 'DevCacheScanner' in scope | 重新生成工程，确认 `DevCacheScanner` 进入 Core 与测试 target |
+| 2 | 新增测试失败 | `testDiscoverySkipsRegularFiles` 往 `tmp/.npm/_cacache` 写文件前未创建 `.npm` 目录（NSCocoaErrorDomain 4） | 测试先 `createDirectory(.npm)` 再写普通文件 |
+| 3 | 开发者缓存「运行中」判定错位 | 模型按 `category == .developer ? xcodeRunning` 一刀切：Xcode 开着时 Gradle/Maven/uv/CocoaPods/npm 全标运行中并被排除出勾选；清理服务实时复核又判不在运行 → 文案与实际行为矛盾 | 新增 `CacheScanner.isCandidateInUse`：仅 Xcode 自身缓存（DerivedData + `DevCacheScanner.xcodeGroupID`）跟随 Xcode 状态；其余开发者缓存固定 false；新增测试覆盖 5 类非 Xcode 工具与 Xcode 未运行场景 |
+| 4 | `.m2/repository` 标 safe 有误删风险 | Maven 本地仓库含 `mvn install` 本地产物，无远端可重下 | 规则改 `isSafe: false`（谨慎），注释/文档同步，新增 `testMavenRepositoryIsCautious` |
+
+### 文档与版本同步
+
+- 版本 1.2.1 → **1.3.0**（`CURRENT_PROJECT_VERSION` 4 → 5），`project.yml` / `xcodeproj` 同步；新增 `docs/release-notes-v1.3.0.md`。
+- README（最近更新 / 功能说明 / 109 测试 / 约 5,400 行 / 安装包名 / v1.3.0 版本历史 / 项目结构）、CONTRIBUTING（109）、ARCHITECTURE（职责、版本号、已知限制）、SECURITY 中英（开发者缓存扫描范围与禁区）同步。
+- v1.2.1 GitHub Release 已发布（DMG + sha256 资产）。
+
+### 验证
+
+| 项 | 结果 |
+| --- | --- |
+| `xcodebuild ... test` | ✅ 109/109（`DevCacheScannerTests` 8 → 10 条） |
+| `./build-app.sh` | ✅ 1.3.0 / build 5 / `x86_64 arm64` / ad-hoc |
+| `verify-app-bundle.swift` | ✅ 中英文词表可用 |

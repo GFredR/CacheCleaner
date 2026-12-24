@@ -41,8 +41,9 @@
 
 | 文件 | 职责 | 关键点 |
 | --- | --- | --- |
-| `CacheScanner.swift` | 发现三类缓存根目录 + AI 产物；递归统计大小 | `enumerator` 遍历，跳过符号链接；`Task.detached` 后台并行 |
+| `CacheScanner.swift` | 发现缓存根目录 + AI 产物 + 开发者缓存；递归统计大小；`isCandidateInUse` 判定运行中 | `enumerator` 遍历，跳过符号链接；`Task.detached` 后台并行；Xcode 自己的缓存才跟随 Xcode 运行状态 |
 | `AIArtifactScanner.swift` | AI 工具遗留产物规则表与发现（v1.2） | 只收已知存在的目录；会话记录标 cautious；禁区见 `AIArtifactScannerTests` |
+| `DevCacheScanner.swift` | 开发者缓存规则表与发现（Xcode 文档/预览/真机符号、Gradle/Maven/uv/CocoaPods/npm 仓库缓存） | 只收已知存在的目录；重建耗时的 DeviceSupport 类与含本地产物的 Maven 仓库标 cautious；禁区（Archives / CoreSimulator / .android）见 `DevCacheScannerTests`；`xcodeGroupID` 标记 Xcode 自身缓存组 |
 | `CacheCleanerService.swift` | 执行缓存清理 | 只删目录**内容**保留目录；支持废纸篓；跳过运行中/白名单；前缀匹配 |
 | `DirectoryAnalyzer.swift` | 递归扫描任意目录，逐文件分类 | `enumerator` + resourceValues；进度回调；取消支持 |
 | `PermissionService.swift` | 检测完全磁盘访问权限 | TCC 目录伪装为空的特性：能枚举出受保护目录内容即已授权 |
@@ -72,7 +73,8 @@
        │    ├─ ~/Library/Caches/*                → .application / .system
        │    ├─ ~/Library/Containers/*/Data/Library/Caches → .sandbox
        │    ├─ ~/Library/Developer/Xcode/DerivedData/*     → .developer
-       │    └─ AIArtifactScanner.discoverAIArtifacts()     → .ai（规则表命中且真实存在的目录）
+       │    ├─ AIArtifactScanner.discoverAIArtifacts()     → .ai（规则表命中且真实存在的目录）
+       │    └─ DevCacheScanner.discoverDevCaches()         → .developer（规则表命中且真实存在的目录）
        ├─ 后台 detached：discoverCandidates + AppNameMapper 显示名全表解析（不阻塞主线程）
        ├─ 按 8 个一批 withTaskGroup 并行统计大小（可取消）
        ├─ 过滤空缓存，标记运行中/白名单/谨慎
@@ -176,7 +178,7 @@ SpaceInsightView Picker（自定义 Binding，不直接写 model.mode）
 | --- | --- |
 | `CacheCleaner.xcodeproj` | 标准 Xcode 工程（含共享 scheme `CacheCleaner`；由仓库根 `project.yml` 经 `xcodegen generate` 生成） |
 | `CacheCleanerCore.framework` | 除 `CacheCleanerApp.swift` 外的全部源码；`CacheCleanerApp` 依赖并内嵌 |
-| `CacheCleaner.app` | `CacheCleanerApp.swift` + `Info.plist` + `Resources`（`.lproj`、`Assets.xcassets`）；版本 `MARKETING_VERSION 1.2.1` / `CURRENT_PROJECT_VERSION 4`；ad-hoc 签名、非沙盒、不启用 Hardened Runtime |
+| `CacheCleaner.app` | `CacheCleanerApp.swift` + `Info.plist` + `Resources`（`.lproj`、`Assets.xcassets`）；版本 `MARKETING_VERSION 1.3.0` / `CURRENT_PROJECT_VERSION 5`；ad-hoc 签名、非沙盒、不启用 Hardened Runtime |
 | `CacheCleanerTests.xctest` | 非宿主（无 `TEST_HOST` / `BUNDLE_LOADER`）；链接并内嵌 Core；测试 target 同样编入 `.lproj`，`LocalizationTests` 用 `Bundle(for:)` 校验编译后的词表 |
 | `./build-app.sh` | `xcodebuild -configuration Release ARCHS="arm64 x86_64"` 出 Universal 2 App，复制到仓库外 `../CacheCleaner-dist/`；硬校验 `.lproj`、内嵌框架、双架构、版本号，缺一失败 |
 | `./make-dmg.sh` | 从已构建 App 的 `Info.plist` 读版本号命名 DMG（单一来源） |
@@ -193,3 +195,5 @@ SpaceInsightView Picker（自定义 Binding，不直接写 model.mode）
 - 中文原文即本地化 key；动态拼接文案统一通过 `NSLocalizedString`/`String(format:)` 查表，需保证新增文案同时写入 `zh-Hans` 与 `en` 两张词表（`LocalizationTests` 强制键集合一致）
 - 单测为非宿主测试，不启动 App；本地化查找测试用测试 bundle（`Bundle(for:)`），App 主 bundle 的 `.lproj` 由 `verify-app-bundle.swift` 在打包产物上验证
 - 工程文件由 XcodeGen 生成：手改 `project.pbxproj` 会在下次 `xcodegen generate` 时被覆盖，应改 `project.yml`
+- 开发者工具缓存（Gradle/Maven/uv/CocoaPods/npm）不与 Xcode 运行状态绑定：Xcode 开着也不会标「运行中」；清理前请先停掉正在跑的 Gradle 构建等任务
+- 新增源文件 / 测试文件后必须重新 `xcodegen generate`，否则不会进入 `CacheCleaner.xcodeproj`（编译报找不到符号）

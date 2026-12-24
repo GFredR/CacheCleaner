@@ -55,8 +55,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.guofengrui.cachecleaner
         INFOPLIST_FILE: Sources/CacheCleaner/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        MARKETING_VERSION: "1.2.1"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.3.0"
+        CURRENT_PROJECT_VERSION: "5"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 非沙盒 + 手动「完全磁盘访问」授权；不启用 Hardened Runtime，保持与原命令行产物一致
         ENABLE_HARDENED_RUNTIME: NO

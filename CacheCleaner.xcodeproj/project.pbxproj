@@ -13,6 +13,7 @@
 		1719ED8B9B18F9E75F27FEEB /* AIArtifactScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F47BBBD4A73AEC2BACFD238 /* AIArtifactScanner.swift */; };
 		178187186217C55C57CA7DDA /* CacheCleanerServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A74FC4118BCA20503289C6AB /* CacheCleanerServiceTests.swift */; };
 		2768EC96AFB054A96B553568 /* LargeFileScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DA92839CF6AB32E0B315A6D /* LargeFileScanner.swift */; };
+		2D91E1D1E998892BA0CBD185 /* DevCacheScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FDD477F7C899913FAC246E3 /* DevCacheScanner.swift */; };
 		2DB4A099A10B516D4DC92635 /* DirectoryAnalysisModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB7C808F4812DBEEA09E381C /* DirectoryAnalysisModel.swift */; };
 		387915548C58A602E8378C73 /* LocalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6B94973B4F812163444C39E /* LocalizationTests.swift */; };
 		3CF577795CFA5E15E80D9CB5 /* LargeFileScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 716DE4661C403BA157EAA110 /* LargeFileScannerTests.swift */; };
@@ -29,6 +30,7 @@
 		781FADAAC057E6DF7E50E8B2 /* SettingsContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3946BE05DF29F5941355167 /* SettingsContainer.swift */; };
 		7C164776C1A905EC82EEDE2E /* CacheScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B853745C6247974F3AEFE6CE /* CacheScannerTests.swift */; };
 		8612725706DD250C42847552 /* CacheCleanerCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 09DA395D23A17CF2D277D22D /* CacheCleanerCore.framework */; };
+		8D89075693F1C639F2CEE0D0 /* DevCacheScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12199CB737FFFA43430B3A00 /* DevCacheScannerTests.swift */; };
 		9148B1E2BD454963AE3391BF /* DirectoryAnalysisModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 286F1D5EA9D972AFE5E59D5D /* DirectoryAnalysisModelTests.swift */; };
 		964AA71DD2693235A6C16018 /* DirectoryTableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C0FA80C4F3068D3E9665D48 /* DirectoryTableView.swift */; };
 		9F0FAA43A257DBFC734175A5 /* AppGroupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7FCBF69A78A21A586E8FB4 /* AppGroupTests.swift */; };
@@ -102,6 +104,8 @@
 /* Begin PBXFileReference section */
 		029C9E4C33CA4B84B1E0F867 /* SizeFormatterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SizeFormatterTests.swift; sourceTree = "<group>"; };
 		09DA395D23A17CF2D277D22D /* CacheCleanerCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = CacheCleanerCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		0FDD477F7C899913FAC246E3 /* DevCacheScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevCacheScanner.swift; sourceTree = "<group>"; };
+		12199CB737FFFA43430B3A00 /* DevCacheScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevCacheScannerTests.swift; sourceTree = "<group>"; };
 		21729449C2B28D86B36CBF00 /* CacheCleanerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheCleanerService.swift; sourceTree = "<group>"; };
 		22BB8497B78E9AB9EE161653 /* SafeDefaultsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeDefaultsTests.swift; sourceTree = "<group>"; };
 		230D76EFFC0CA2BF10C8CE26 /* CleanHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanHistoryView.swift; sourceTree = "<group>"; };
@@ -231,6 +235,7 @@
 				96E3D2F4FDAD125A00A5D935 /* AppNameMapper.swift */,
 				21729449C2B28D86B36CBF00 /* CacheCleanerService.swift */,
 				483BCD063D3B84E6224F9CE6 /* CacheScanner.swift */,
+				0FDD477F7C899913FAC246E3 /* DevCacheScanner.swift */,
 				CB3F80B77B870ABD5A37F042 /* DirectoryAnalyzer.swift */,
 				3DA92839CF6AB32E0B315A6D /* LargeFileScanner.swift */,
 				C0DE6575B1799CCCB11258B1 /* PermissionService.swift */,
@@ -287,6 +292,7 @@
 				A74FC4118BCA20503289C6AB /* CacheCleanerServiceTests.swift */,
 				B853745C6247974F3AEFE6CE /* CacheScannerTests.swift */,
 				A17C1166EFE8A07A59330649 /* CleanHistoryTests.swift */,
+				12199CB737FFFA43430B3A00 /* DevCacheScannerTests.swift */,
 				286F1D5EA9D972AFE5E59D5D /* DirectoryAnalysisModelTests.swift */,
 				6A93D28F57CEF7D424515EA5 /* DirectoryAnalyzerTests.swift */,
 				A8B1829B6141589D4F1489AD /* DirectoryTreeBuilderTests.swift */,
@@ -445,6 +451,7 @@
 				F1D8B438067819723628A7DD /* CleanHistory.swift in Sources */,
 				AB3B0DFAACE3C0FD52737A17 /* CleanHistoryView.swift in Sources */,
 				C41D4D83028298DC69375731 /* ContentView.swift in Sources */,
+				2D91E1D1E998892BA0CBD185 /* DevCacheScanner.swift in Sources */,
 				2DB4A099A10B516D4DC92635 /* DirectoryAnalysisModel.swift in Sources */,
 				C0498E3C513DF6341F567957 /* DirectoryAnalysisView.swift in Sources */,
 				1681BBC1DDFDB7C7607C1648 /* DirectoryAnalyzer.swift in Sources */,
@@ -470,6 +477,7 @@
 				178187186217C55C57CA7DDA /* CacheCleanerServiceTests.swift in Sources */,
 				7C164776C1A905EC82EEDE2E /* CacheScannerTests.swift in Sources */,
 				C04C4A22485CFA74BF8EA5B5 /* CleanHistoryTests.swift in Sources */,
+				8D89075693F1C639F2CEE0D0 /* DevCacheScannerTests.swift in Sources */,
 				9148B1E2BD454963AE3391BF /* DirectoryAnalysisModelTests.swift in Sources */,
 				62249E1825F8C97DEE5556B8 /* DirectoryAnalyzerTests.swift in Sources */,
 				D2027CE0261DE450B1CAB9F8 /* DirectoryTreeBuilderTests.swift in Sources */,
@@ -622,12 +630,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/CacheCleaner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.guofengrui.cachecleaner;
 				PRODUCT_NAME = CacheCleaner;
 				SDKROOT = macosx;
@@ -731,12 +739,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/CacheCleaner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.guofengrui.cachecleaner;
 				PRODUCT_NAME = CacheCleaner;
 				SDKROOT = macosx;
