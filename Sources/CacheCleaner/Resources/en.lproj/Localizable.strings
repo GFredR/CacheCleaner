@@ -254,3 +254,14 @@
 "共 %lld 个文件" = "%lld files in total";
 "共 %lld 个文件 · 已选 %lld" = "%lld files in total · %lld selected";
 "分析" = "Analyze";
+
+/* v1.3.0 后续微调 · 开发者缓存条目显示名 */
+"Xcode · 文档缓存" = "Xcode · Docs Cache";
+"Xcode · 预览缓存" = "Xcode · Previews Cache";
+"Xcode · iOS 真机符号" = "Xcode · iOS Device Symbols";
+"Xcode · watchOS 真机符号" = "Xcode · watchOS Device Symbols";
+"Gradle · 构建缓存" = "Gradle · Build Cache";
+"Maven · 本地仓库" = "Maven · Local Repository";
+"uv · 包缓存" = "uv · Package Cache";
+"CocoaPods · 规格库缓存" = "CocoaPods · Specs Repo";
+"npm · 下载缓存" = "npm · Download Cache";

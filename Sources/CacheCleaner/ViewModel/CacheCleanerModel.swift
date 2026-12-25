@@ -145,9 +145,12 @@ public final class CacheCleanerModel: ObservableObject {
         var map: [String: AppGroup] = [:]
         for item in items {
             let key = item.bundleID ?? item.name
+            // 开发者缓存同组多条目显示名不同（「Xcode · 文档缓存 / 预览缓存」…），
+            // 组名统一回落到工具名；AI 产物等其他来源不命中映射，维持原显示名
+            let groupName = item.bundleID.flatMap { DevCacheScanner.toolName(forGroupID: $0) } ?? item.name
             var group = map[key] ?? AppGroup(
                 id: key,
-                name: item.name,
+                name: groupName,
                 systemImage: item.category.systemImage,
                 items: []
             )

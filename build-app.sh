@@ -78,6 +78,17 @@ if [ -z "$VERSION" ]; then
     exit 1
 fi
 
+# 与 project.yml 的 MARKETING_VERSION 比对：防止「工程里升了版、发布脚本产出的还是旧版」错位
+EXPECTED_VERSION="$(sed -n 's/^.*MARKETING_VERSION: "\([^"]*\)".*/\1/p' "$ROOT_DIR/project.yml" | head -1)"
+if [ -z "$EXPECTED_VERSION" ]; then
+    echo "✗ 无法从 project.yml 读取 MARKETING_VERSION" >&2
+    exit 1
+fi
+if [ "$VERSION" != "$EXPECTED_VERSION" ]; then
+    echo "✗ 版本不一致：产物 $VERSION ≠ project.yml MARKETING_VERSION $EXPECTED_VERSION" >&2
+    exit 1
+fi
+
 rm -f "$BUILD_LOG"
 
 echo ""

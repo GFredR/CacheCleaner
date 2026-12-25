@@ -231,3 +231,20 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 | `xcodebuild ... test` | ✅ 109/109（`DevCacheScannerTests` 8 → 10 条） |
 | `./build-app.sh` | ✅ 1.3.0 / build 5 / `x86_64 arm64` / ad-hoc |
 | `verify-app-bundle.swift` | ✅ 中英文词表可用 |
+
+
+---
+
+## 十一、v1.3.0 后续微调（2026-12-25 · 随下个版本发布）
+
+| # | 变更 | 说明 |
+| --- | --- | --- |
+| 1 | 开发者缓存条目显示名细分 | Xcode 的 4 条缓存此前在「按目录」视图都叫「Xcode」，只能靠路径区分。现每条规则带本地化显示名（如「Xcode · 文档缓存」「Xcode · iOS 真机符号」）；「按应用」组名通过 `DevCacheScanner.toolName(forGroupID:)` 回落到工具名，AI 产物等其他来源不变 |
+| 2 | CI 增加 `timeout-minutes: 30` | hosted macOS runner 偶发排队无分配（runner_id=0）被 15 分钟取消；显式上限避免悬挂 |
+| 3 | `build-app.sh` 版本一致性校验 | 产物版本必须与 `project.yml` 的 `MARKETING_VERSION` 一致，防止升版漏改导致发布错位 |
+| 4 | 测试 109 → 111 | `DevCacheScannerTests.testDisplayNamesDistinctAndToolNameMappingConsistent`（显示名唯一 + 组名映射）；`AppGroupTests.testDevCacheGroupUsesToolName`（组名回落回归） |
+
+### 验证
+
+- `xcodebuild ... test`：**111/111 通过**，零源码警告
+- `bash -n build-app.sh` 语法通过；workflow YAML 解析通过

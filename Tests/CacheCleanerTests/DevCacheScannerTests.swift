@@ -106,6 +106,22 @@ final class DevCacheScannerTests: XCTestCase {
         ))
     }
 
+    /// 同组多条目显示名必须互不相同（目录视图靠它区分），groupID → 工具名映射必须唯一
+    func testDisplayNamesDistinctAndToolNameMappingConsistent() {
+        let displayNames = DevCacheScanner.rules.map { $0.displayName }
+        XCTAssertEqual(displayNames.count, Set(displayNames).count, "存在重复显示名：\(displayNames)")
+        for rule in DevCacheScanner.rules {
+            XCTAssertEqual(
+                DevCacheScanner.toolName(forGroupID: rule.groupID), rule.tool,
+                "\(rule.groupID) 的工具名映射不一致"
+            )
+        }
+        // Xcode 的 4 条缓存：同一组、4 个不同显示名
+        let xcode = DevCacheScanner.rules.filter { $0.groupID == DevCacheScanner.xcodeGroupID }
+        XCTAssertEqual(xcode.count, 4)
+        XCTAssertEqual(Set(xcode.map { $0.displayName }).count, 4, "Xcode 组内显示名应互不相同")
+    }
+
     // MARK: - 表一致性
 
     /// 同一路径出现两次会在 UI 列表里重复展示、清理时重复统计
@@ -157,8 +173,9 @@ final class DevCacheScannerTests: XCTestCase {
         // 假 home 下只有 .gradle/caches 一个真实目录（Xcode/uv/CocoaPods/npm 等路径不存在）
         XCTAssertEqual(found.count, 1)
         XCTAssertEqual(found[0].category, .developer)
-        XCTAssertEqual(found[0].displayName, "Gradle")
         XCTAssertEqual(found[0].bundleID, "dev:gradle")
+        // 测试环境无主 bundle 词表，.localized 回落 key 本身
+        XCTAssertEqual(found[0].displayName, "Gradle · 构建缓存")
         XCTAssertFalse(found[0].isCautious, "Gradle caches 是 safe 条目，不应标谨慎")
     }
 

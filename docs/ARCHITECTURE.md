@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | `CacheScanner.swift` | 发现缓存根目录 + AI 产物 + 开发者缓存；递归统计大小；`isCandidateInUse` 判定运行中 | `enumerator` 遍历，跳过符号链接；`Task.detached` 后台并行；Xcode 自己的缓存才跟随 Xcode 运行状态 |
 | `AIArtifactScanner.swift` | AI 工具遗留产物规则表与发现（v1.2） | 只收已知存在的目录；会话记录标 cautious；禁区见 `AIArtifactScannerTests` |
-| `DevCacheScanner.swift` | 开发者缓存规则表与发现（Xcode 文档/预览/真机符号、Gradle/Maven/uv/CocoaPods/npm 仓库缓存） | 只收已知存在的目录；重建耗时的 DeviceSupport 类与含本地产物的 Maven 仓库标 cautious；禁区（Archives / CoreSimulator / .android）见 `DevCacheScannerTests`；`xcodeGroupID` 标记 Xcode 自身缓存组 |
+| `DevCacheScanner.swift` | 开发者缓存规则表与发现（Xcode 文档/预览/真机符号、Gradle/Maven/uv/CocoaPods/npm 仓库缓存） | 只收已知存在的目录；重建耗时的 DeviceSupport 类与含本地产物的 Maven 仓库标 cautious；禁区（Archives / CoreSimulator / .android）见 `DevCacheScannerTests`；`xcodeGroupID` 标记 Xcode 自身缓存组；条目显示名按子目录细分（本地化），`toolName(forGroupID:)` 供「按应用」组名回落 |
 | `CacheCleanerService.swift` | 执行缓存清理 | 只删目录**内容**保留目录；支持废纸篓；跳过运行中/白名单；前缀匹配 |
 | `DirectoryAnalyzer.swift` | 递归扫描任意目录，逐文件分类 | `enumerator` + resourceValues；进度回调；取消支持 |
 | `PermissionService.swift` | 检测完全磁盘访问权限 | TCC 目录伪装为空的特性：能枚举出受保护目录内容即已授权 |

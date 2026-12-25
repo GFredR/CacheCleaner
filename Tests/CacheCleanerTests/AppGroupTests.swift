@@ -109,4 +109,24 @@ final class AppGroupTests: XCTestCase {
         XCTAssertEqual(model.selectedSize, 300, "补齐选中时只能累加未选项，不能重复计入已选项")
         XCTAssertEqual(model.selectionState(group), .all)
     }
+
+    // 回归：开发者缓存同组多条目显示名不同，「按应用」组名应回落到工具名（v1.3.0 后续微调）
+    func testDevCacheGroupUsesToolName() {
+        let model = CacheCleanerModel()
+        let docs = CacheItem(url: URL(fileURLWithPath: "/a/DocumentationCache"), name: "Xcode · 文档缓存",
+                             category: .developer, bundleID: "dev:xcode", size: 100)
+        let previews = CacheItem(url: URL(fileURLWithPath: "/a/Previews"), name: "Xcode · 预览缓存",
+                                 category: .developer, bundleID: "dev:xcode", size: 200)
+        model.items = [docs, previews]
+        XCTAssertEqual(model.appGroups.count, 1)
+        XCTAssertEqual(model.appGroups[0].name, "Xcode", "同组显示名不同时组名应回落到工具名")
+        XCTAssertEqual(model.appGroups[0].items.count, 2)
+
+        // AI 产物等其他来源不命中 dev 映射，维持原显示名
+        let ai = CacheItem(url: URL(fileURLWithPath: "/a/projects"), name: "Claude Code",
+                           category: .ai, bundleID: "ai:claude-code", size: 50)
+        model.items = [ai]
+        XCTAssertEqual(model.appGroups.count, 1)
+        XCTAssertEqual(model.appGroups[0].name, "Claude Code")
+    }
 }

@@ -253,3 +253,14 @@
 "共 %lld 个文件" = "共 %lld 个文件";
 "共 %lld 个文件 · 已选 %lld" = "共 %lld 个文件 · 已选 %lld";
 "分析" = "分析";
+
+/* v1.3.0 后续微调 · 开发者缓存条目显示名 */
+"Xcode · 文档缓存" = "Xcode · 文档缓存";
+"Xcode · 预览缓存" = "Xcode · 预览缓存";
+"Xcode · iOS 真机符号" = "Xcode · iOS 真机符号";
+"Xcode · watchOS 真机符号" = "Xcode · watchOS 真机符号";
+"Gradle · 构建缓存" = "Gradle · 构建缓存";
+"Maven · 本地仓库" = "Maven · 本地仓库";
+"uv · 包缓存" = "uv · 包缓存";
+"CocoaPods · 规格库缓存" = "CocoaPods · 规格库缓存";
+"npm · 下载缓存" = "npm · 下载缓存";

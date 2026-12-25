@@ -10,6 +10,8 @@ struct DevCacheRule {
     let relativePath: String
     /// true = 纯缓存可再生（默认可勾选）；false = 谨慎（重建耗时但可恢复，不参与「一键勾选安全项」）
     let isSafe: Bool
+    /// 列表条目显示名（本地化 key）：同组内多条目用不同名字区分，不靠路径猜
+    let displayName: String
     /// 说明（注释与测试可读性用）
     let note: String
 }
@@ -39,20 +41,25 @@ enum DevCacheScanner {
         // MARK: Xcode
         DevCacheRule(tool: "Xcode", groupID: xcodeGroupID,
                      relativePath: "Library/Developer/Xcode/DocumentationCache", isSafe: true,
+                     displayName: "Xcode · 文档缓存",
                      note: "Xcode 离线文档缓存，缺失时自动重新下载"),
         DevCacheRule(tool: "Xcode", groupID: xcodeGroupID,
                      relativePath: "Library/Developer/Xcode/UserData/Previews", isSafe: true,
+                     displayName: "Xcode · 预览缓存",
                      note: "SwiftUI Preview 缓存，重新预览时自动重建"),
         DevCacheRule(tool: "Xcode", groupID: xcodeGroupID,
                      relativePath: "Library/Developer/Xcode/iOS DeviceSupport", isSafe: false,
+                     displayName: "Xcode · iOS 真机符号",
                      note: "iOS 真机符号缓存；删除后重连设备需重新生成（首次连接明显变慢）"),
         DevCacheRule(tool: "Xcode", groupID: xcodeGroupID,
                      relativePath: "Library/Developer/Xcode/watchOS DeviceSupport", isSafe: false,
+                     displayName: "Xcode · watchOS 真机符号",
                      note: "watchOS 真机符号缓存；同上，删除后重连 Apple Watch 需重新生成"),
 
         // MARK: Gradle
         DevCacheRule(tool: "Gradle", groupID: "dev:gradle",
                      relativePath: ".gradle/caches", isSafe: true,
+                     displayName: "Gradle · 构建缓存",
                      note: "Gradle 构建缓存，下次构建自动重新下载（建议已配置镜像源）"),
 
         // MARK: Maven
@@ -60,21 +67,25 @@ enum DevCacheScanner {
         // 删掉就得重新 build 才能恢复，因此不参与一键勾选安全项。
         DevCacheRule(tool: "Maven", groupID: "dev:maven",
                      relativePath: ".m2/repository", isSafe: false,
+                     displayName: "Maven · 本地仓库",
                      note: "Maven 本地仓库：可能含 mvn install 本地产物（不可从远端恢复），需手动勾选"),
 
         // MARK: uv
         DevCacheRule(tool: "uv", groupID: "dev:uv",
                      relativePath: ".cache/uv", isSafe: true,
+                     displayName: "uv · 包缓存",
                      note: "uv Python 包缓存，重新安装时按需下载"),
 
         // MARK: CocoaPods
         DevCacheRule(tool: "CocoaPods", groupID: "dev:cocoapods",
                      relativePath: ".cocoapods/repos/trunk", isSafe: true,
+                     displayName: "CocoaPods · 规格库缓存",
                      note: "CocoaPods trunk 规格库，CDN 模式下按需重新拉取"),
 
         // MARK: npm
         DevCacheRule(tool: "npm", groupID: "dev:npm",
                      relativePath: ".npm/_cacache", isSafe: true,
+                     displayName: "npm · 下载缓存",
                      note: "npm 下载缓存，重新安装时按需下载"),
     ]
 
@@ -90,10 +101,16 @@ enum DevCacheScanner {
                 url: url,
                 category: .developer,
                 bundleID: rule.groupID,
-                displayName: rule.tool,
+                displayName: rule.displayName.localized,
                 isCautious: !rule.isSafe
             ))
         }
         return candidates
+    }
+
+    /// 「按应用」分组的组名：同 groupID 的多条目显示名不同（如 Xcode 的 4 条缓存），
+    /// 组名统一回落到工具名；其余来源（bundleID 非 dev: 前缀）不命中，返回 nil
+    static func toolName(forGroupID groupID: String) -> String? {
+        rules.first { $0.groupID == groupID }?.tool
     }
 }

@@ -8,6 +8,9 @@ on:
 jobs:
   build-and-test:
     runs-on: macos-latest
+    # hosted macOS runner 偶发排队无分配（runner_id=0）：15 分钟后被系统取消。
+    # 显式给 30 分钟上限，避免挂在队列里占着失败状态
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
