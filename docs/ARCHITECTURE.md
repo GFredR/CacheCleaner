@@ -44,6 +44,8 @@
 | `CacheScanner.swift` | 发现缓存根目录 + AI 产物 + 开发者缓存；递归统计大小；`isCandidateInUse` 判定运行中 | `enumerator` 遍历，跳过符号链接；`Task.detached` 后台并行；Xcode 自己的缓存才跟随 Xcode 运行状态 |
 | `AIArtifactScanner.swift` | AI 工具遗留产物规则表与发现（v1.2） | 只收已知存在的目录；会话记录标 cautious；禁区见 `AIArtifactScannerTests` |
 | `DevCacheScanner.swift` | 开发者缓存规则表与发现（Xcode 文档/预览/真机符号、Gradle/Maven/uv/CocoaPods/npm 仓库缓存） | 只收已知存在的目录；重建耗时的 DeviceSupport 类与含本地产物的 Maven 仓库标 cautious；禁区（Archives / CoreSimulator / .android）见 `DevCacheScannerTests`；`xcodeGroupID` 标记 Xcode 自身缓存组；条目显示名按子目录细分（本地化），`toolName(forGroupID:)` 供「按应用」组名回落 |
+| `AppUninstallScanner.swift` | 应用卸载扫描：/Applications 两层发现、关联数据规则表匹配、残留（孤儿目录）判定、体积并发统计 | bundle id 精确/名称精确/组容器包含三种匹配；`com.apple.*` 红线；残留只收 bundle id 样式目录名；红线与判定见 `AppUninstallScannerTests` |
+| `AppUninstallService.swift` | 应用卸载执行：App 本体 + 关联数据逐条移入废纸篓 | **强制废纸篓**（不受「永久删除」开关影响）；白名单跳过；单条失败不中断 |
 | `CacheCleanerService.swift` | 执行缓存清理 | 只删目录**内容**保留目录；支持废纸篓；跳过运行中/白名单；前缀匹配 |
 | `DirectoryAnalyzer.swift` | 递归扫描任意目录，逐文件分类 | `enumerator` + resourceValues；进度回调；取消支持 |
 | `PermissionService.swift` | 检测完全磁盘访问权限 | TCC 目录伪装为空的特性：能枚举出受保护目录内容即已授权 |
@@ -200,6 +202,27 @@ LargeFileScanner.scanDuplicates（三级漏斗，全部后台 detached）
 
 为什么单测不宿主 App：宿主测试会启动完整 App 并触发 `PermissionService` 权限检测；无 GUI / 未授权环境里测试宿主会卡住（实测 `The test runner hung before establishing connection`）。非宿主测试覆盖全部模型 / 服务 / 视图模型逻辑；App 主 bundle 的资源可用性由 `verify-app-bundle.swift` 在构建产物上独立验证。
 
+### 3.6 应用卸载与残留清理（v1.3.0 后续增强）
+
+```
+AppUninstallModel.startScan（detached）
+  └─ AppUninstallScanner.scanAll（只读）
+       ├─ 发现：/Applications + ~/Applications 两层 .app；读 Info.plist 取 bundle id / 名称；
+       │   com.apple.* 红线跳过；无 bundle id 的破损 stub 跳过；同 bundle id 去重
+       ├─ 关联数据规则表（AppUninstallScanner.relatedRules）：
+       │   bundle id 精确（Application Support/Caches/Preferences.plist/Saved State/HTTPStorages/
+       │   WebKit/Application Scripts）→ 安全项；
+       │   显示名精确（Application Support/Caches/Logs）→ 谨慎（vendor 共享风险）；
+       │   Containers/%bundleid%（含用户文档数据）→ 谨慎；Group Containers 包含 bundle id → 谨慎
+       ├─ 残留（孤儿）：orphanSources 逐父目录枚举，isOrphanCandidate 把关——
+       │   名字必须含点号（bundle id 样式；vendor 目录永不上报）、com.apple.* 红线、
+       │   命中已安装 App 的 bundle id/名称一律不算残留
+       └─ 体积统计：每批 8 个 withTaskGroup 并行（itemSize：目录递归/文件 fileSize/符号链接 0）
+卸载 / 清理残留
+  └─ AppUninstallService.trash：逐条目 trashItem，**强制废纸篓**；白名单跳过；失败不中断
+       └─ AppUninstallModel：报告（trashedBytes/Count、skipped、failed）+ CleanHistoryStore(.appUninstall)
+```
+
 ## 5. 已知限制
 
 - `/Library/Caches` 系统级缓存未覆盖（需要 root 权限 helper 进程）
@@ -210,4 +233,7 @@ LargeFileScanner.scanDuplicates（三级漏斗，全部后台 detached）
 - 单测为非宿主测试，不启动 App；本地化查找测试用测试 bundle（`Bundle(for:)`），App 主 bundle 的 `.lproj` 由 `verify-app-bundle.swift` 在打包产物上验证
 - 工程文件由 XcodeGen 生成：手改 `project.pbxproj` 会在下次 `xcodegen generate` 时被覆盖，应改 `project.yml`
 - 开发者工具缓存（Gradle/Maven/uv/CocoaPods/npm）不与 Xcode 运行状态绑定：Xcode 开着也不会标「运行中」；清理前请先停掉正在跑的 Gradle 构建等任务
+- 应用卸载不提供 Apple 自带应用（`com.apple.*` 红线，含 Xcode）；卸载关联匹配不含 Library/Application Scripts 之外的
+  launchd 配置（LaunchAgents/Daemons 为文件且需解析内容，v1 不涉及）；无点号的 vendor 目录（如 `Application Support/Google`）
+  即使 App 已卸载也不上报残留，属刻意保守
 - 新增源文件 / 测试文件后必须重新 `xcodegen generate`，否则不会进入 `CacheCleaner.xcodeproj`（编译报找不到符号）

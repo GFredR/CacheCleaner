@@ -264,3 +264,34 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 ### 验证
 
 - `xcodebuild ... test`：**118/118 通过**，零源码警告
+
+
+---
+
+## 十三、应用卸载与残留清理（2026-12-25 · 随下个版本发布）
+
+### 设计红线（测试钉死）
+
+1. **强制废纸篓**：卸载执行器不走「永久删除」开关，App 本体与关联数据一律 `trashItem`（用户数据可恢复是最后保险）
+2. **`com.apple.*` 红线**：系统自带应用（含 Xcode）绝不提供卸载；其目录绝不上报残留
+3. **谨慎项分级**：沙盒容器（`Containers/*/Data` 是用户文档数据）、按显示名精确匹配的目录（vendor 可能共享）、Group Containers 标谨慎，默认不勾选
+4. **残留保守判定**：只上报形如 bundle id 的孤儿目录（名字含点号）；无点号 vendor 目录（如 `Application Support/Google`）即使 App 已卸载也不上报；命中已安装 App bundle id/名称的一律不算残留
+5. **白名单全局生效**：执行层逐条目检查（`CacheCleanerService.isWhitelisted`）
+
+### 实现
+
+| 组件 | 职责 |
+| --- | --- |
+| `Models/AppUninstall.swift` | `InstalledAppInfo` / `AppRelatedItem` / `RelatedKind`（10 类关联数据，displayName 本地化） |
+| `Services/AppUninstallScanner.swift` | 两层发现 App、关联数据规则表（12 条）匹配、残留判定（`orphanSources` 9 类来源 + `isOrphanCandidate`）、体积每批 8 个并发统计 |
+| `Services/AppUninstallService.swift` | 执行器：逐条目 `trashItem`、白名单跳过、单条失败不中断、回报 `trashedURLs` |
+| `ViewModel/AppUninstallModel.swift` | 扫描代次守卫、默认勾选安全项、卸载/清理流程、报告、清理历史（新增 `.appUninstall` 来源） |
+| `Views/AppUninstallView.swift` | 新 Tab：已安装 / 残留两模式，App 行展开关联数据勾选，确认弹窗显示保留/谨慎项数量 |
+
+### 测试与验证
+
+| 项 | 结果 |
+| --- | --- |
+| `xcodebuild ... test` | ✅ **130/130 通过**（新增 AppUninstallScannerTests 7 + Service/Model 5），零源码警告 |
+| 覆盖点 | 发现两层 .app、bundle id 去重、破损 stub 跳过、com.apple 红线、关联匹配与谨慎标记、残留判定（vendor 目录豁免）、执行器字节统计/白名单/失败、模型谨慎项保护与列表更新 |
+| 冒烟 | Debug App 启动存活（新 Tab 渲染正常） |

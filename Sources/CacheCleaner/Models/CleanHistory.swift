@@ -5,12 +5,14 @@ enum CleanHistorySource: String, Codable {
     case cacheCleaner
     case directoryAnalysis
     case trash
+    case appUninstall
 
     var displayName: String {
         switch self {
         case .cacheCleaner: return "缓存清理".localized
         case .directoryAnalysis: return "目录分析".localized
         case .trash: return "废纸篓".localized
+        case .appUninstall: return "应用卸载".localized
         }
     }
 }

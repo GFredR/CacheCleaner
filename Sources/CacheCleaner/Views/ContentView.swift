@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// 主窗口：四个 Tab（缓存清理 / 空间洞察 / 目录分析 / 清理历史）
+/// 主窗口：五个 Tab（缓存清理 / 空间洞察 / 目录分析 / 应用卸载 / 清理历史）
 public struct ContentView: View {
     public init() {}
 
@@ -13,6 +13,8 @@ public struct ContentView: View {
                 .tabItem { Label("空间洞察", systemImage: "chart.bar.xaxis") }
             DirectoryAnalysisView()
                 .tabItem { Label("目录分析", systemImage: "folder.badge.gearshape") }
+            AppUninstallView()
+                .tabItem { Label("应用卸载", systemImage: "square.and.arrow.down.on.square") }
             CleanHistoryView()
                 .tabItem { Label("清理历史", systemImage: "clock.arrow.circlepath") }
         }
