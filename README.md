@@ -2,7 +2,7 @@
 
 > **macOS 磁盘缓存清理与目录分析工具** · 用 SwiftUI 写的小桌面 App
 
-> **🆕 最近更新 · v1.3.0**：**开发者缓存清理** —— 规则表扫描 Xcode 离线文档 / SwiftUI 预览 / 真机符号缓存，以及 Gradle、Maven、uv、CocoaPods、npm 仓库缓存；真机符号与 Maven 本地仓库自动标「谨慎」不参与一键勾选。同时修复开发者缓存「运行中」误随 Xcode 状态标记、补齐工程引用与测试（111 个用例全绿）。按更新优先，完整记录见文末「版本历史」。
+> **🆕 最近更新 · v1.3.0**：**开发者缓存清理** —— 规则表扫描 Xcode 离线文档 / SwiftUI 预览 / 真机符号缓存，以及 Gradle、Maven、uv、CocoaPods、npm 仓库缓存；真机符号与 Maven 本地仓库自动标「谨慎」不参与一键勾选。同时修复开发者缓存「运行中」误随 Xcode 状态标记、补齐工程引用与测试（118 个用例全绿）。按更新优先，完整记录见文末「版本历史」。
 > v1.2.1：修复审查 12 项 + 迁移标准 Xcode 工程；v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**、清理历史、按应用聚合。
 
 几件事做得专业：
@@ -17,7 +17,7 @@
   本地产物的 Maven 仓库自动标「谨慎」**，不参与一键勾选；Archives（上架存档）、模拟器设备数据、AVD 定义一律列为禁区，绝不触碰
 - **目录分析**：拖入任意文件夹，递归扫描 + **红黄绿三色分级**（重要 / 谨慎 / 可清理）+ 树形展开折叠 + 真实进度条
   （默认跳过 `.app` / `.bundle` 等包内部内容，只统计包外壳）
-- **空间洞察**：选任意目录，分析其中的**最大文件 Top 榜**与**重复文件组**；可勾选大文件删除到废纸篓、在 Finder 定位，并一键清理多余副本，定位并回收空间
+- **空间洞察**：选任意目录，分析其中的**最大文件 Top 榜**与**重复文件组**；重复文件用**三级漏斗**（体积 → 采样哈希 → 全量哈希）加速、默认只判 ≥1MB 文件（阈值可调，小文件只报数量）、每组自动**推荐保留项**；可勾选大文件删除到废纸篓、在 Finder 定位，并一键清理多余副本，定位并回收空间
 - **清理历史**：每次清理自动记录释放量与成败，累计统计让效果看得见
 - **清理反馈**：实时进度条（可中途停止）、失败原因分类（权限不足 / 文件被占用）、失败项保留勾选一键重试
 
@@ -94,7 +94,7 @@
 | 🌍 **i18n** | 中英文双语，系统切语言自动切换（SwiftUI LocalizedStringKey 查表） |
 | ♿ **无障碍** | 主要交互控件 `accessibilityLabel` 标注 |
 | 🌗 **主题切换** | 浅色 / 深色 / 跟随系统 3 档，macOS 13+ 即时生效（NSApp.appearance） |
-| 🧪 **测试** | 111 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、开发者缓存规则表与禁区、开发者缓存「运行中」判定、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
+| 🧪 **测试** | 118 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、开发者缓存规则表与禁区、开发者缓存「运行中」判定、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
 
 ---
 
@@ -207,7 +207,7 @@ open CacheCleaner.xcodeproj
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
   -destination 'platform=macOS' build
 
-# 命令行测试（111 个用例）
+# 命令行测试（118 个用例）
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
   -destination 'platform=macOS' test
 
@@ -241,7 +241,7 @@ CacheCleaner/
 │       ├── Assets.xcassets/               # AppIcon.appiconset（10 个尺寸）
 │       ├── zh-Hans.lproj/Localizable.strings
 │       └── en.lproj/Localizable.strings
-├── Tests/CacheCleanerTests/               # 111 个单元测试（非宿主）
+├── Tests/CacheCleanerTests/               # 118 个单元测试（非宿主）
 ├── Resources/                             # 源图标 / 收款码 / DMG 背景图
 ├── screenshots/                           # README 配图
 ├── docs/CODE_REVIEW.md                    # 全项目代码审查报告

@@ -42,7 +42,7 @@
 
 1. 从一个干净分支开始，一次改动只做一件事；
 2. 提交信息写「改了什么」和「为什么」，别写「fix bug」；
-3. **本地跑通测试再推**（111 个用例）：
+3. **本地跑通测试再推**（118 个用例）：
 
 ```bash
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
@@ -110,7 +110,7 @@ If you proceed: one branch, one concern per change · explain *what* and *why* �
 
 ```bash
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
-  -destination 'platform=macOS' test      # 111 cases
+  -destination 'platform=macOS' test      # 118 cases
 ```
 
 Or open `CacheCleaner.xcodeproj` in Xcode and press ⌘U.

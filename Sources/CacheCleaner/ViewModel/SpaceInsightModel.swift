@@ -16,6 +16,12 @@ final class SpaceInsightModel: ObservableObject {
     @Published private(set) var mode: Mode = .largest
     @Published var scannedCount = 0
 
+    // 重复文件判重
+    /// 判重最小体积（字节）：小于该值的文件不参与哈希判重（清理价值小、噪音大），默认 1MB
+    @Published var duplicateMinBytes: Int64 = 1_048_576
+    /// 因小于阈值未参与判重的「疑似重复」文件数（size 撞车但被阈值跳过）
+    @Published private(set) var duplicateIgnoredSmallFiles = 0
+
     // 大文件勾选删除
     @Published var selectedLargeFileIDs: Set<UUID> = []
     // 删除进行中（重入保护）
@@ -28,6 +34,28 @@ final class SpaceInsightModel: ObservableObject {
         case duplicates = "重复文件"
         var id: String { rawValue }
         var label: String { rawValue.localized }
+    }
+
+    /// 判重最小体积选项（重复文件列表的阈值 Picker）
+    enum MinBytesOption: CaseIterable, Identifiable {
+        case mb1, mb10, mb100, all
+        var bytes: Int64 {
+            switch self {
+            case .mb1: return 1_048_576
+            case .mb10: return 10_485_760
+            case .mb100: return 104_857_600
+            case .all: return 0
+            }
+        }
+        var label: String {
+            switch self {
+            case .mb1: return "≥ 1 MB"
+            case .mb10: return "≥ 10 MB"
+            case .mb100: return "≥ 100 MB"
+            case .all: return "不限"
+            }
+        }
+        var id: Int64 { bytes }
     }
 
     /// 一次删除操作的结果，供 UI 提示移入废纸篓量 / 失败项
@@ -74,6 +102,7 @@ final class SpaceInsightModel: ObservableObject {
         rootName = url.lastPathComponent
         largestFiles = []
         duplicateGroups = []
+        duplicateIgnoredSmallFiles = 0
         selectedLargeFileIDs = []
         deleteReport = nil
         completedModes = []
@@ -90,6 +119,18 @@ final class SpaceInsightModel: ObservableObject {
             cancelScan()
             startScan()
         }
+    }
+
+    /// 修改判重阈值：重复文件结果随之失效（已扫过的完成标记移除）；
+    /// 当前正处于重复模式时立即重扫
+    func setDuplicateMinBytes(_ bytes: Int64) {
+        guard bytes != duplicateMinBytes else { return }
+        duplicateMinBytes = bytes
+        completedModes.remove(.duplicates)
+        duplicateIgnoredSmallFiles = 0
+        guard mode == .duplicates, rootURL != nil else { return }
+        cancelScan()
+        startScan()
     }
 
     // MARK: - 操作
@@ -128,16 +169,17 @@ final class SpaceInsightModel: ObservableObject {
         }
     }
 
-    /// 清理某重复组的多余副本——每组保留第一份，其余移入废纸篓；删除失败者留在组里
+    /// 清理某重复组的多余副本——保留「建议保留」的一份（DuplicateKeepAdvisor：规范位置 > 最新 > 无副本标记），
+    /// 其余移入废纸篓；删除失败者留在组里
     func cleanupDuplicateGroup(_ groupID: UUID) {
         guard let group = duplicateGroups.first(where: { $0.id == groupID }),
               group.files.count >= 2, !isDeleting else { return }
-        let toTrash = Array(group.files.dropFirst())
+        let keep = DuplicateKeepAdvisor.recommendedKeep(in: group.files) ?? group.files[0]
+        let toTrash = group.files.filter { $0.id != keep.id }
         performTrash(files: toTrash) { [weak self] trashedIDs in
             guard let self else { return }
-            let leading = group.files[0]
-            let remaining = group.files[1...].filter { !trashedIDs.contains($0.id) }
-            let merged = DuplicateGroup(size: group.size, files: [leading] + remaining)
+            let remaining = group.files.filter { $0.id != keep.id && !trashedIDs.contains($0.id) }
+            let merged = DuplicateGroup(size: group.size, files: [keep] + remaining)
             if merged.files.count >= 2, let idx = self.duplicateGroups.firstIndex(where: { $0.id == groupID }) {
                 self.duplicateGroups[idx] = merged
             } else {
@@ -201,6 +243,7 @@ final class SpaceInsightModel: ObservableObject {
         let flag = CancellationFlag()
         scanFlag = flag
         let targetMode = mode
+        let minBytes = duplicateMinBytes
         scannedCount = 0
 
         scanTask = Task { [weak self] in
@@ -228,8 +271,9 @@ final class SpaceInsightModel: ObservableObject {
                     self.isScanning = false
                 }
             case .duplicates:
-                let groups = await self.scanner.scanDuplicates(
+                let result = await self.scanner.scanDuplicates(
                     at: url,
+                    minBytes: minBytes,
                     isCancelled: { flag.isCancelled },
                     onProgress: { [weak self] processed in
                         Task { @MainActor [weak self] in
@@ -240,7 +284,8 @@ final class SpaceInsightModel: ObservableObject {
                 )
                 await MainActor.run { [weak self] in
                     guard let self, self.scanGeneration == generation, !flag.isCancelled else { return }
-                    self.duplicateGroups = groups
+                    self.duplicateGroups = result.groups
+                    self.duplicateIgnoredSmallFiles = result.ignoredSmallFiles
                     self.completedModes.insert(targetMode)
                     self.isScanning = false
                 }

@@ -30,7 +30,8 @@ struct SpaceInsightView: View {
             }
             Button("取消", role: .cancel) { groupToClean = nil }
         } message: { group in
-            Text("每组保留 \(group.files[0].url.lastPathComponent)，其余 \(group.files.count - 1) 份副本移入废纸篓（可恢复），释放约 \(group.wastedString)。")
+            let keep = DuplicateKeepAdvisor.recommendedKeep(in: group.files) ?? group.files[0]
+            return Text("每组保留 \(keep.url.lastPathComponent)，其余 \(group.files.count - 1) 份副本移入废纸篓（可恢复），释放约 \(group.wastedString)。")
         }
         .alert("删除完成", isPresented: deleteReportPresented, presenting: model.deleteReport) { _ in
             Button("好", role: .cancel) {}
@@ -191,18 +192,55 @@ struct SpaceInsightView: View {
         .padding(.bottom, 8)
     }
 
+    /// 判重阈值 Picker 的绑定：走 setDuplicateMinBytes，改阈值即重扫
+    private var thresholdSelection: Binding<Int64> {
+        Binding(
+            get: { model.duplicateMinBytes },
+            set: { model.setDuplicateMinBytes($0) }
+        )
+    }
+
+    private var thresholdPicker: some View {
+        HStack {
+            Spacer()
+            Picker("判重下限", selection: thresholdSelection) {
+                ForEach(SpaceInsightModel.MinBytesOption.allCases) { option in
+                    Text(option.label).tag(option.bytes)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(maxWidth: 150)
+            .font(.system(size: fontSize - 1))
+            .help("小于该体积的文件不参与重复判重（清理价值小、噪音大）")
+            .accessibilityLabel("判重下限")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+    }
+
     private var duplicateList: some View {
         VStack(spacing: 0) {
             modePicker.padding(.vertical, 8)
+            Divider()
+            thresholdPicker
             Divider()
             if model.duplicateGroups.isEmpty {
                 emptyResult("没有发现重复文件")
             } else {
                 let total = model.duplicateGroups.reduce(0) { $0 + $1.wastedBytes }
                 List {
-                    Text("发现 \(model.duplicateGroups.count) 组重复文件，共可释放 \(SizeFormatter.string(from: total))")
-                        .font(.system(size: fontSize - 1))
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("发现 \(model.duplicateGroups.count) 组重复文件，共可释放 \(SizeFormatter.string(from: total))")
+                            .font(.system(size: fontSize - 1))
+                            .foregroundStyle(.secondary)
+                        if model.duplicateIgnoredSmallFiles > 0 {
+                            // 阈值过滤是刻意的：小文件判重没有清理价值，只提示数量不列条目
+                            Text("另有 %lld 个小于阈值的小文件疑似重复，未纳入判重".localized(Int64(model.duplicateIgnoredSmallFiles)))
+                                .font(.system(size: fontSize - 2))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
                     ForEach(model.duplicateGroups) { group in
                         DuplicateGroupRow(group: group, fontSize: fontSize, isDeleting: model.isDeleting) {
                             groupToClean = group
@@ -324,16 +362,22 @@ private struct DuplicateGroupRow: View {
                 .disabled(isDeleting)
                 .help("保留一份，其余移入废纸篓（可恢复）")
             }
+            let keep = DuplicateKeepAdvisor.recommendedKeep(in: group.files)
             ForEach(group.files) { file in
                 HStack(spacing: 8) {
                     Text("·")
                         .foregroundStyle(.tertiary)
                     Text(file.url.path)
                         .font(.system(size: fontSize - 3))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(file.id == keep?.id ? .primary : .secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .textSelection(.enabled)
+                    if file.id == keep?.id {
+                        Text("建议保留".localized)
+                            .font(.system(size: fontSize - 3, weight: .medium))
+                            .foregroundStyle(.green)
+                    }
                     Spacer()
                 }
             }

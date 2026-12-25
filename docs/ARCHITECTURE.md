@@ -166,6 +166,20 @@ SpaceInsightView Picker（自定义 Binding，不直接写 model.mode）
        └─ DeleteReport 显示移入废纸篓数量与字节数（不算作已释放）
 ```
 
+### 3.5 重复文件判重与保留建议（v1.3.0 后续增强）
+
+```
+LargeFileScanner.scanDuplicates（三级漏斗，全部后台 detached）
+  ├─ 第一级：size 粗分组（同 size ≥2 才进入下一级）
+  ├─ 第二级：首/尾 4KB 采样哈希（长度入哈希）粗筛；≤8KB 小文件采样即全量，免二次读
+  ├─ 第三级：仅采样相同的文件做全量 SHA-256 精确判重
+  └─ 体积阈值（SpaceInsightModel.duplicateMinBytes，默认 1MB）：
+       小于阈值的同尺寸文件不参与哈希，只报告「疑似重复被跳过 N 个」（DuplicateScanResult.ignoredSmallFiles）；
+       改阈值 → completedModes 移除 .duplicates → 立即重扫
+保留建议（DuplicateKeepAdvisor，纯函数）
+  └─ 打分：不在缓存/临时/废纸篓目录（+2）> 修改时间新（+1）> 文件名无副本标记（+1）；
+     平分按路径字典序稳定；「清理多余副本」保留建议项并绿色标记，确认弹窗显示保留文件名
+
 ## 4.1 并发与状态一致性（v1.2.1）
 
 - 三个视图模型（`CacheCleanerModel` / `DirectoryAnalysisModel` / `SpaceInsightModel`）各自维护 `scanGeneration`：每次开始/取消扫描递增，所有 `MainActor` 写回与进度回调先校验代次，旧任务迟到结果一律丢弃。

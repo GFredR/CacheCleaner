@@ -265,3 +265,12 @@
 "uv · 包缓存" = "uv · Package Cache";
 "CocoaPods · 规格库缓存" = "CocoaPods · Specs Repo";
 "npm · 下载缓存" = "npm · Download Cache";
+
+/* 重复文件三项增强（阈值/漏斗/建议保留） */
+"另有 %lld 个小于阈值的小文件疑似重复，未纳入判重" = "%lld more files below the threshold look like duplicates and were skipped";
+"判重下限" = "Min size";
+"不限" = "No limit";
+"≥ 1 MB" = "≥ 1 MB";
+"≥ 10 MB" = "≥ 10 MB";
+"≥ 100 MB" = "≥ 100 MB";
+"建议保留" = "Suggested keep";
