@@ -295,3 +295,36 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 | `xcodebuild ... test` | ✅ **130/130 通过**（新增 AppUninstallScannerTests 7 + Service/Model 5），零源码警告 |
 | 覆盖点 | 发现两层 .app、bundle id 去重、破损 stub 跳过、com.apple 红线、关联匹配与谨慎标记、残留判定（vendor 目录豁免）、执行器字节统计/白名单/失败、模型谨慎项保护与列表更新 |
 | 冒烟 | Debug App 启动存活（新 Tab 渲染正常） |
+
+## 十四、启动项管理（2026-12-26 · 随下个版本发布）
+
+### 设计红线（测试钉死）
+
+1. **只收 launchd 约定位置**：`~/Library/LaunchAgents`（用户代理）、`/Library/LaunchAgents`（全局代理）、
+   `/Library/LaunchDaemons`（守护进程）三类 `.plist`，不做模糊猜测；子目录与非 `.plist` 文件不收
+2. **`com.apple.*` 红线**：按 Label 与文件名双判，只计数（systemCount）绝不列出——系统组件不可动
+3. **失效判定从严**：plist 损坏解析不出 → 失效；程序路径不存在 → 失效；
+   Program 与 ProgramArguments 都解析不出 → **不猜、不算失效**（正常项，需手动勾选）
+4. **默认只勾选失效项**：正常启动项移除会改变应用行为，必须用户逐条手动勾选
+5. **移除 = `.plist` 移入废纸篓**（强制，复用 `AppUninstallService.trash`，白名单生效）：
+   可恢复；launchd 在重启/注销后才不再拉起——UI 文案明说，不谎称立即生效
+6. **不提权**：root 所有的全局/守护进程 plist 移除失败时，失败路径如实进报告
+7. **不解析 BTM**：新版 macOS「登录项」存储为未公开二进制格式，不解析、不猜测（ARCHITECTURE 已知限制有说明）
+
+### 实现
+
+| 组件 | 职责 |
+| --- | --- |
+| `Models/StartupItem.swift` | `StartupDomain`（三类域 + `isCautious` + 帮助文案 + `url(for:home:)`）、`StartupItem`（Label/程序/RunAtLoad/KeepAlive/Disabled/失效） |
+| `Services/StartupItemScanner.swift` | `scanAll(domainPaths:)`（测试可注入，不碰真实系统目录）、单域扫描、plist 解析（`parsePlist`）、程序路径解析（`programPath`）、`.app` 内程序反推 App 名、失效项靠前排序 |
+| `ViewModel/StartupItemModel.swift` | 扫描代次守卫、默认勾选失效项、`removeSelected`（复用 `AppUninstallService.trash`）+ 报告 + 清理历史（新增 `.startupItems` 来源） |
+| `Views/StartupItemView.swift` | 新 Tab：全部/三类域筛选、状态徽标（失效/已禁用/开机自启/常驻/谨慎）、确认弹窗列谨慎项、失效项显示缺失程序路径 |
+
+### 测试与验证
+
+| 项 | 结果 |
+| --- | --- |
+| `xcodebuild ... test` | ✅ **145/145 通过**（新增 StartupItemScannerTests 15 条），零源码警告 |
+| 覆盖点 | plist 全字段解析、ProgramArguments 回落与 Program 优先、损坏 plist → 失效 + Label 回落文件名、程序缺失/存在、无程序信息不猜、`.app` 路径反推 App 名（含嵌套 vendor）、纯路径不反推、com.apple Label/文件名红线、域谨慎标记、域 URL、跨域发现与排序、非作业文件不收、域间取消、状态标记与路径 |
+| 冒烟 | Debug App 启动存活 5 秒、无 stderr 输出 |
+

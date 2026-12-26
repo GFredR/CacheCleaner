@@ -36,6 +36,8 @@
 | `DirectoryNode.swift` | 目录树节点 + `DirectoryTreeBuilder`（O(n·depth) 分组建树） |
 | `CleanHistory.swift` | 清理历史条目（`freedBytes` 永久释放 / `trashedBytes` 移入废纸篓分开统计，旧记录解码兼容）+ UserDefaults 持久化与变更通知 |
 | `AppearanceMode.swift` | 外观模式（跟随系统/浅色/深色）与本地化标签 |
+| `AppUninstall.swift` | 应用卸载的模型：`InstalledAppInfo`（App + 关联数据）、`AppRelatedItem`、`RelatedKind`（本地化显示名） |
+| `StartupItem.swift` | 启动项的模型：`StartupDomain`（三类 launchd 域 + 谨慎标记 + 帮助文案）、`StartupItem`（Label/程序/状态标记/失效判定） |
 
 ### Services
 
@@ -46,6 +48,7 @@
 | `DevCacheScanner.swift` | 开发者缓存规则表与发现（Xcode 文档/预览/真机符号、Gradle/Maven/uv/CocoaPods/npm 仓库缓存） | 只收已知存在的目录；重建耗时的 DeviceSupport 类与含本地产物的 Maven 仓库标 cautious；禁区（Archives / CoreSimulator / .android）见 `DevCacheScannerTests`；`xcodeGroupID` 标记 Xcode 自身缓存组；条目显示名按子目录细分（本地化），`toolName(forGroupID:)` 供「按应用」组名回落 |
 | `AppUninstallScanner.swift` | 应用卸载扫描：/Applications 两层发现、关联数据规则表匹配、残留（孤儿目录）判定、体积并发统计 | bundle id 精确/名称精确/组容器包含三种匹配；`com.apple.*` 红线；残留只收 bundle id 样式目录名；红线与判定见 `AppUninstallScannerTests` |
 | `AppUninstallService.swift` | 应用卸载执行：App 本体 + 关联数据逐条移入废纸篓 | **强制废纸篓**（不受「永久删除」开关影响）；白名单跳过；单条失败不中断 |
+| `StartupItemScanner.swift` | 启动项扫描（v1.3.0 后续增强）：三类 launchd 域的 `.plist` 解析、失效判定、`com.apple.*` 红线 | Program 优先、ProgramArguments 首个非选项参数回落；两者都无则**不猜**（不算失效）；plist 损坏 → 失效；程序不存在 → 失效；`.app` 内程序反推 App 名；`domainPaths` 可注入（测试不碰真实系统目录） |
 | `CacheCleanerService.swift` | 执行缓存清理 | 只删目录**内容**保留目录；支持废纸篓；跳过运行中/白名单；前缀匹配 |
 | `DirectoryAnalyzer.swift` | 递归扫描任意目录，逐文件分类 | `enumerator` + resourceValues；进度回调；取消支持 |
 | `PermissionService.swift` | 检测完全磁盘访问权限 | TCC 目录伪装为空的特性：能枚举出受保护目录内容即已授权 |
@@ -57,6 +60,9 @@
 | --- | --- |
 | `CacheCleanerModel.swift` | 扫描状态机、勾选集合、清理报告、白名单 CRUD（UserDefaults） |
 | `DirectoryAnalysisModel.swift` | 目录扫描状态、按等级统计、绿色项默认勾选、文件级清理 |
+| `SpaceInsightModel.swift` | 空间洞察：大文件 Top 榜 / 重复文件组（三级漏斗 + 阈值 + 保留建议）、勾选与清理 |
+| `AppUninstallModel.swift` | 应用卸载：代次守卫扫描、默认勾选安全项、卸载/残留清理（强制废纸篓）+ 报告 + 历史 |
+| `StartupItemModel.swift` | 启动项：代次守卫扫描、**默认只勾选失效项**、移除（`.plist` 强制废纸篓，复用 `AppUninstallService.trash`）+ 报告 + 历史(.startupItems) |
 
 设置项（`skipRunningApps` / `useTrash` / 白名单）持久化在 `UserDefaults`：
 - `skipRunningApps`、`useTrash`、`forceTrashForSystem` 布尔 —— 键名与默认值（全为 `true`）统一定义在 `AppSupport.swift` 的 `SafetyPreferences`，缓存清理页（`CacheCleanerModel`）与目录分析页（`@AppStorage(SafetyPreferences.useTrashKey)`）必须共用，禁止任一处另写默认值
@@ -223,6 +229,28 @@ AppUninstallModel.startScan（detached）
        └─ AppUninstallModel：报告（trashedBytes/Count、skipped、failed）+ CleanHistoryStore(.appUninstall)
 ```
 
+### 3.7 启动项管理（v1.3.0 后续增强）
+
+```
+StartupItemModel.startScan（detached）
+  └─ StartupItemScanner.scanAll（只读，domainPaths 可注入）
+       ├─ 三类域：~/Library/LaunchAgents（用户代理，安全）/
+       │   /Library/LaunchAgents（全局代理，谨慎）/ /Library/LaunchDaemons（守护进程，谨慎）
+       ├─ 逐个 .plist 解析（PropertyListSerialization）：Label（缺则回落文件名）、
+       │   Program / ProgramArguments、RunAtLoad / KeepAlive / Disabled
+       ├─ 红线：com.apple.* 按 Label 与文件名双判 → 只计数（systemCount）绝不列出
+       ├─ 失效判定：plist 损坏 → 失效；程序路径不存在 → 失效；
+       │   Program 与 ProgramArguments 都解析不出 → 不猜、不算失效
+       └─ 排序：失效项靠前，域按 用户 → 全局 → 守护，域内 Label 字典序
+移除（StartupItemModel.removeSelected）
+  └─ AppUninstallService.trash（复用）：.plist 逐条移入废纸篓（强制）；白名单跳过；失败不中断
+       └─ 报告 + CleanHistoryStore(.startupItems)；成功项从列表移除
+```
+
+- 全局代理与守护进程为 root 所有时 `trashItem` 会失败：失败路径如实进报告，**不做提权**；
+- 移除后 launchd 侧在下一次重启/注销才彻底生效（已加载的作业到那时才卸载）——UI 文案明说；
+- 新版 macOS「登录项」走 BTM 存储（未公开二进制格式），本项目不解析；见已知限制。
+
 ## 5. 已知限制
 
 - `/Library/Caches` 系统级缓存未覆盖（需要 root 权限 helper 进程）
@@ -233,6 +261,10 @@ AppUninstallModel.startScan（detached）
 - 单测为非宿主测试，不启动 App；本地化查找测试用测试 bundle（`Bundle(for:)`），App 主 bundle 的 `.lproj` 由 `verify-app-bundle.swift` 在打包产物上验证
 - 工程文件由 XcodeGen 生成：手改 `project.pbxproj` 会在下次 `xcodegen generate` 时被覆盖，应改 `project.yml`
 - 开发者工具缓存（Gradle/Maven/uv/CocoaPods/npm）不与 Xcode 运行状态绑定：Xcode 开着也不会标「运行中」；清理前请先停掉正在跑的 Gradle 构建等任务
+- 启动项页不覆盖新版 macOS 的「登录项」（BTM 存储 `BackgroundItems-v*.btm`，未公开二进制格式）：
+  不解析、不猜测；第三方应用的登录项绝大多数同时以启动代理形式存在，由启动项页覆盖
+- `/Library/LaunchAgents`、`/Library/LaunchDaemons` 里的 root 文件移除需要管理员权限：
+  本项目不提权，失败条目如实进报告（列出路径），用户可手工处理
 - 应用卸载不提供 Apple 自带应用（`com.apple.*` 红线，含 Xcode）；卸载关联匹配不含 Library/Application Scripts 之外的
   launchd 配置（LaunchAgents/Daemons 为文件且需解析内容，v1 不涉及）；无点号的 vendor 目录（如 `Application Support/Google`）
   即使 App 已卸载也不上报残留，属刻意保守

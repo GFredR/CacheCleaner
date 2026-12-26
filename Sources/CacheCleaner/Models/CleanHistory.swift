@@ -6,6 +6,7 @@ enum CleanHistorySource: String, Codable {
     case directoryAnalysis
     case trash
     case appUninstall
+    case startupItems
 
     var displayName: String {
         switch self {
@@ -13,6 +14,7 @@ enum CleanHistorySource: String, Codable {
         case .directoryAnalysis: return "目录分析".localized
         case .trash: return "废纸篓".localized
         case .appUninstall: return "应用卸载".localized
+        case .startupItems: return "启动项".localized
         }
     }
 }

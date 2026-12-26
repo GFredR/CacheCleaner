@@ -310,3 +310,28 @@
 "未发现关联数据" = "No related data found";
 "暂无残留；卸载应用后其遗留目录会出现在这里" = "No leftovers yet; they appear here after uninstalling apps";
 "清理所选残留" = "Clean Selected Leftovers";
+
+/* Startup items (post-v1.3.0 enhancement) */
+"启动项" = "Startup Items";
+"全部" = "All";
+"用户启动代理" = "User Launch Agents";
+"全局启动代理" = "Global Launch Agents";
+"系统守护进程" = "System Daemons";
+"当前用户登录后启动，仅影响本人" = "Starts for the current user at login; affects this user only";
+"所有用户登录后启动，移除影响整机，可能需要管理员权限" = "Starts for all users at login; removing affects the whole machine and may require admin rights";
+"开机即启动的后台服务，多为 root 权限，移除可能需要管理员权限" = "Background services starting at boot, often running as root; removal may require admin rights";
+"正在扫描启动项…" = "Scanning startup items…";
+"发现 %lld 个启动项（%lld 个已失效）" = "%lld startup items found (%lld broken)";
+"发现 %lld 个启动项（%lld 个已失效），另有 %lld 个系统项不参与管理" = "%lld startup items found (%lld broken); %lld system items are not managed here";
+"该分类下没有启动项" = "No startup items in this category";
+"失效" = "Broken";
+"已禁用" = "Disabled";
+"开机自启" = "Runs at login";
+"常驻" = "Keep alive";
+"程序不存在：%@" = "Program missing: %@";
+"移除所选" = "Remove Selected";
+"移除启动项？" = "Remove Startup Items?";
+"移除 %lld 项" = "Remove %lld items";
+"将把 %lld 个启动项配置移入废纸篓（可恢复），重启或注销后彻底生效。" = "Move %lld startup item configs to Trash (recoverable); they stop after restart or logout.";
+"包含 %lld 个谨慎项（全局代理/系统守护进程，影响整机、可能需要管理员权限），请确认后再执行。" = "Includes %lld cautious items (global agents/system daemons affecting the whole machine; may require admin rights) — please review before continuing.";
+"已移入废纸篓 %lld 个启动项，重启或注销后彻底生效" = "Moved %lld startup items to Trash; they stop after restart or logout";
