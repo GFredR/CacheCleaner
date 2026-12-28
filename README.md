@@ -2,7 +2,7 @@
 
 > **macOS 磁盘缓存清理与目录分析工具** · 用 SwiftUI 写的小桌面 App
 
-> **🆕 最近更新 · v1.3.0 后续增强**：**空间可视化** —— 目录分析新增矩形树图（squarified treemap），按面积看空间分布、点击下钻；**相似图片检测** —— 空间洞察第三模式，dHash 指纹 + 平均亮度护栏分组，保留清晰度最高的一张、其余进废纸篓；**启动项管理** 与 **应用卸载与残留清理**（165 个用例全绿）。完整记录见文末「版本历史」。
+> **🆕 最近更新 · v1.4.0**：**空间可视化** —— 目录分析新增矩形树图（squarified treemap），按面积看空间分布、点击下钻；**相似图片检测** —— 空间洞察第三模式，dHash 指纹 + 平均亮度护栏分组，保留清晰度最高的一张、其余进废纸篓；**启动项管理** 与 **应用卸载与残留清理**（165 个用例全绿）。完整记录见文末「版本历史」。
 > v1.2.1：修复审查 12 项 + 迁移标准 Xcode 工程；v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**、清理历史、按应用聚合。
 
 几件事做得专业：
@@ -30,7 +30,7 @@
 - **清理历史**：每次清理自动记录释放量与成败，累计统计让效果看得见
 - **清理反馈**：实时进度条（可中途停止）、失败原因分类（权限不足 / 文件被占用）、失败项保留勾选一键重试
 
-整个项目用 SwiftUI + AppKit 写，约 5,400 行 Swift 代码，单窗口、原生界面、本地化（中文 + 英文）。
+整个项目用 SwiftUI + AppKit 写，约 8,300 行 Swift 源码（不含测试），单窗口、原生界面、本地化（中文 + 英文）。
 
 ---
 
@@ -109,7 +109,7 @@
 
 ## 📦 安装
 
-从 [Releases](https://github.com/GFredR/CacheCleaner/releases) 下载最新 `CacheCleaner-1.3.0.dmg`，双击打开后将 `CacheCleaner.app` 拖到右侧的「Applications」文件夹即可。
+从 [Releases](https://github.com/GFredR/CacheCleaner/releases) 下载最新 `CacheCleaner-1.4.0.dmg`，双击打开后将 `CacheCleaner.app` 拖到右侧的「Applications」文件夹即可。
 
 > ⚠️ 由于未做 Apple Developer 签名与公证（$99/年），首次打开请在「系统设置 → 隐私与安全性」点击「仍要打开」。
 
@@ -291,7 +291,7 @@ CacheCleaner/
 - **「运行中」判定按来源分流**：只有 Xcode 自己的缓存（DerivedData 与 `dev:xcode` 组）跟随 Xcode 是否运行；Gradle/Maven/uv/CocoaPods/npm 不会因为 Xcode 开着就被标成「运行中」并从可勾选项里消失
 - **工程与测试**：`DevCacheScanner.swift` / `DevCacheScannerTests.swift` 纳入 Xcode 工程；新增规则表禁区、DeviceSupport/Maven 谨慎级、运行中判定与 discover 边界用例；测试 99 → 109
 
-### v1.3.0 后续增强（2026-12-25，随下个版本发布）
+### v1.4.0（2026-12-28）
 
 - **应用卸载与残留清理**（新 Tab）：扫描 `/Applications` + `~/Applications`（两层深），按规则表匹配关联数据
   （bundle id 精确 / 显示名精确 / Group Containers 包含），残留只上报 bundle id 样式的孤儿目录；
