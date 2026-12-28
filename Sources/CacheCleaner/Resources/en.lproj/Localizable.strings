@@ -335,3 +335,28 @@
 "将把 %lld 个启动项配置移入废纸篓（可恢复），重启或注销后彻底生效。" = "Move %lld startup item configs to Trash (recoverable); they stop after restart or logout.";
 "包含 %lld 个谨慎项（全局代理/系统守护进程，影响整机、可能需要管理员权限），请确认后再执行。" = "Includes %lld cautious items (global agents/system daemons affecting the whole machine; may require admin rights) — please review before continuing.";
 "已移入废纸篓 %lld 个启动项，重启或注销后彻底生效" = "Moved %lld startup items to Trash; they stop after restart or logout";
+
+/* Treemap + similar images (post-v1.3.0 enhancement) */
+"列表" = "List";
+"可视化" = "Treemap";
+"上一级" = "Up One Level";
+"…" = "…";
+"点击文件夹下钻；勾选与清理请在列表模式完成" = "Click a folder to drill down; selection and cleaning are done in List mode";
+"含 %lld 个文件" = "%lld files";
+"当前层级：%@，共 %@" = "Current level: %@, %@ in total";
+"其余 %lld 项未单独显示" = "%lld more items not shown individually";
+"相似图片" = "Similar Images";
+"≥ 100 KB" = "≥ 100 KB";
+"参与下限" = "Minimum size";
+"小于该体积的图片不参与相似比对（清理价值小、噪音大）" = "Images below this size are skipped in similarity comparison (low cleanup value, high noise)";
+"发现 %lld 组相似图片，共可释放 %@（保留每组建议项）" = "%lld groups of similar images found, %@ reclaimable (keeping one suggested item per group)";
+"另有 %lld 张小于阈值的图片未参与比对" = "%lld images below the threshold were not compared";
+"相似 = 视觉相近（缩放/轻度压缩差异也会命中），不是字节级重复；字节级完全相同请用「重复文件」模式" = "Similar = visually close (scaling/light recompression also match), not byte-identical; for exact duplicates use the Duplicates mode";
+"没有发现相似图片" = "No similar images found";
+"清理相似图片？" = "Clean Similar Images?";
+"清理 %lld 张" = "Clean %lld images";
+"将保留「%@」（%lld×%lld，清晰度最高），其余 %lld 张移入废纸篓（可恢复），释放约 %@。" = "Keep \"%@\" (%lld×%lld, highest resolution); the other %lld images move to Trash (recoverable), freeing about %@.";
+"%lld 张相似 · 可释放 %@" = "%lld similar images · %@ reclaimable";
+"%lld × %lld · %@" = "%lld × %lld (%@)";
+"保留清晰度最高的一张，其余移入废纸篓（可恢复）" = "Keep the highest-resolution one; the rest move to Trash (recoverable)";
+"点击上方「选择目录」，工具会分析其中的最大文件、重复文件与相似图片，可定位或在 Finder 中操作" = "Choose a folder above to analyze its largest files, duplicates and similar images; reveal in Finder or act there";

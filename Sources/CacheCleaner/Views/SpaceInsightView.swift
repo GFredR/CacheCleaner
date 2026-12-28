@@ -8,6 +8,7 @@ struct SpaceInsightView: View {
     @AppStorage("fontSize") private var fontSize: Double = 13
     @State private var confirmDeleteLargest = false
     @State private var groupToClean: DuplicateGroup?
+    @State private var groupToCleanSimilar: SimilarImageGroup?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,6 +33,19 @@ struct SpaceInsightView: View {
         } message: { group in
             let keep = DuplicateKeepAdvisor.recommendedKeep(in: group.files) ?? group.files[0]
             return Text("每组保留 \(keep.url.lastPathComponent)，其余 \(group.files.count - 1) 份副本移入废纸篓（可恢复），释放约 \(group.wastedString)。")
+        }
+        .alert("清理相似图片？", isPresented: cleanupSimilarPresented, presenting: groupToCleanSimilar) { group in
+            Button("清理 %lld 张".localized(Int64(group.images.count - 1)), role: .destructive) {
+                model.cleanupSimilarGroup(group.id)
+                groupToCleanSimilar = nil
+            }
+            Button("取消", role: .cancel) { groupToCleanSimilar = nil }
+        } message: { group in
+            let keep = group.images.first(where: { $0.id == group.suggestedKeepID }) ?? group.images[0]
+            return Text("将保留「%@」（%lld×%lld，清晰度最高），其余 %lld 张移入废纸篓（可恢复），释放约 %@。"
+                .localized(keep.url.lastPathComponent,
+                           Int64(keep.pixelWidth), Int64(keep.pixelHeight),
+                           Int64(group.images.count - 1), group.wastedString))
         }
         .alert("删除完成", isPresented: deleteReportPresented, presenting: model.deleteReport) { _ in
             Button("好", role: .cancel) {}
@@ -88,7 +102,7 @@ struct SpaceInsightView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(maxWidth: 320)
+        .frame(maxWidth: 420)
     }
 
     @ViewBuilder
@@ -99,6 +113,8 @@ struct SpaceInsightView: View {
             scanningView
         } else if model.mode == .largest {
             largestList
+        } else if model.mode == .similar {
+            similarList
         } else {
             duplicateList
         }
@@ -112,7 +128,7 @@ struct SpaceInsightView: View {
                 .foregroundStyle(.tertiary)
             Text("还没有选择目录")
                 .font(.system(size: fontSize + 4, weight: .semibold))
-            Text("点击上方「选择目录」，工具会分析其中的最大文件与重复文件，可定位或在 Finder 中操作")
+            Text("点击上方「选择目录」，工具会分析其中的最大文件、重复文件与相似图片，可定位或在 Finder 中操作")
                 .font(.system(size: fontSize - 1))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -219,6 +235,70 @@ struct SpaceInsightView: View {
         .padding(.vertical, 4)
     }
 
+    /// 相似图片参与下限 Picker 的绑定：走 setSimilarMinBytes，改阈值即重扫
+    private var similarThresholdSelection: Binding<Int64> {
+        Binding(
+            get: { model.similarMinBytes },
+            set: { model.setSimilarMinBytes($0) }
+        )
+    }
+
+    private var similarThresholdPicker: some View {
+        HStack {
+            Spacer()
+            Picker("参与下限", selection: similarThresholdSelection) {
+                ForEach(SpaceInsightModel.SimilarMinBytesOption.allCases) { option in
+                    Text(option.label).tag(option.bytes)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(maxWidth: 150)
+            .font(.system(size: fontSize - 1))
+            .help("小于该体积的图片不参与相似比对（清理价值小、噪音大）")
+            .accessibilityLabel("相似图片参与下限")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+    }
+
+    private var similarList: some View {
+        VStack(spacing: 0) {
+            modePicker.padding(.vertical, 8)
+            Divider()
+            similarThresholdPicker
+            Divider()
+            if model.similarGroups.isEmpty {
+                emptyResult("没有发现相似图片")
+            } else {
+                let total = model.similarGroups.reduce(0) { $0 + $1.wastedBytes }
+                List {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("发现 %lld 组相似图片，共可释放 %@（保留每组建议项）"
+                            .localized(Int64(model.similarGroups.count), SizeFormatter.string(from: total)))
+                            .font(.system(size: fontSize - 1))
+                            .foregroundStyle(.secondary)
+                        if model.similarIgnoredSmallImages > 0 {
+                            Text("另有 %lld 张小于阈值的图片未参与比对".localized(Int64(model.similarIgnoredSmallImages)))
+                                .font(.system(size: fontSize - 2))
+                                .foregroundStyle(.tertiary)
+                        }
+                        Text("相似 = 视觉相近（缩放/轻度压缩差异也会命中），不是字节级重复；字节级完全相同请用「重复文件」模式")
+                            .font(.system(size: fontSize - 2))
+                            .foregroundStyle(.tertiary)
+                    }
+                    ForEach(model.similarGroups) { group in
+                        SimilarGroupRow(group: group, fontSize: fontSize, isDeleting: model.isDeleting) {
+                            groupToClean = nil
+                            groupToCleanSimilar = group
+                        }
+                    }
+                }
+                .listStyle(.inset)
+            }
+        }
+    }
+
     private var duplicateList: some View {
         VStack(spacing: 0) {
             modePicker.padding(.vertical, 8)
@@ -269,6 +349,13 @@ struct SpaceInsightView: View {
         Binding(
             get: { groupToClean != nil },
             set: { if !$0 { groupToClean = nil } }
+        )
+    }
+
+    private var cleanupSimilarPresented: Binding<Bool> {
+        Binding(
+            get: { groupToCleanSimilar != nil },
+            set: { if !$0 { groupToCleanSimilar = nil } }
         )
     }
 
@@ -385,3 +472,92 @@ private struct DuplicateGroupRow: View {
         .padding(.vertical, 4)
     }
 }
+
+/// 相似图片组行：缩略图 + 像素尺寸 + 体积 + 建议保留标记 + 清理按钮
+private struct SimilarGroupRow: View {
+    let group: SimilarImageGroup
+    let fontSize: Double
+    let isDeleting: Bool
+    let onCleanup: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "photo.stack.fill")
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(.orange)
+                Text("%lld 张相似 · 可释放 %@".localized(Int64(group.images.count), group.wastedString))
+                    .font(.system(size: fontSize, weight: .medium))
+                Spacer()
+                Button {
+                    onCleanup()
+                } label: {
+                    Label("清理多余副本", systemImage: "trash")
+                        .font(.system(size: fontSize - 1))
+                }
+                .buttonStyle(.bordered)
+                .disabled(isDeleting)
+                .help("保留清晰度最高的一张，其余移入废纸篓（可恢复）")
+            }
+            ForEach(group.images) { image in
+                similarItemRow(image)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func similarItemRow(_ image: SimilarImageItem) -> some View {
+        let isKeep = image.id == group.suggestedKeepID
+        return HStack(spacing: 10) {
+            Group {
+                if let thumbnail = ImageThumbnailStore.thumbnail(at: image.url, maxPixel: 48) {
+                    Image(nsImage: thumbnail)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "photo")
+                        .font(.system(size: fontSize))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(image.url.lastPathComponent)
+                    .font(.system(size: fontSize - 1, weight: isKeep ? .medium : .regular))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("%lld × %lld · %@".localized(Int64(image.pixelWidth), Int64(image.pixelHeight),
+                                                  SizeFormatter.string(from: image.size)))
+                    .font(.system(size: fontSize - 3).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(image.url.deletingLastPathComponent().path)
+                    .font(.system(size: fontSize - 3))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            Spacer()
+            if isKeep {
+                Text("建议保留".localized)
+                    .font(.system(size: fontSize - 3, weight: .medium))
+                    .foregroundStyle(.green)
+            }
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([image.url])
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: fontSize - 1))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("在 Finder 中显示")
+            .accessibilityLabel("在 Finder 中显示 \(image.url.lastPathComponent)")
+        }
+        .padding(.vertical, 2)
+    }
+}
+

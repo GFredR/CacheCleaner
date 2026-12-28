@@ -20,6 +20,16 @@ struct DirectoryAnalysisView: View {
     @State private var tableRevision = 0
     /// 首次出现标记：onAppear 只在首次重建一次，避免 Tab 切回时重复整棵可见行重建
     @State private var didAppear = false
+    /// 展示方式：列表（可勾选清理）或可视化 treemap（只读，点击下钻）
+    @State private var displayMode: DisplayMode = .list
+
+    enum DisplayMode: String, CaseIterable, Identifiable {
+        case list
+        case treemap
+        var id: String { rawValue }
+        var label: String { rawValue == "list" ? "列表".localized : "可视化".localized }
+        var systemImage: String { rawValue == "list" ? "list.bullet" : "square.grid.3x3.square" }
+    }
 
     private func rebuildVisibleRows() {
         visibleRows = buildVisibleRows()
@@ -163,6 +173,17 @@ struct DirectoryAnalysisView: View {
                     }
                 }
                 Spacer()
+                Picker("展示方式", selection: $displayMode) {
+                    ForEach(DisplayMode.allCases) { mode in
+                        Label(mode.label, systemImage: mode.systemImage).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 150)
+                .help("列表可勾选清理；可视化按面积查看空间分布")
+                .accessibilityLabel("展示方式")
+
                 Button {
                     model.reset()
                 } label: {
@@ -230,6 +251,9 @@ struct DirectoryAnalysisView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
+        } else if displayMode == .treemap {
+            // 可视化：treemap 只读展示，勾选/清理仍在列表模式
+            DirectoryTreemapView(model: model)
         } else if visibleRows.isEmpty {
             // 结构生成中（tree 已就绪但首帧尚未 buildVisibleRows）
             VStack(spacing: 8) {

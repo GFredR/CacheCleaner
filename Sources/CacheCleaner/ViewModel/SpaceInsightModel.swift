@@ -22,6 +22,13 @@ final class SpaceInsightModel: ObservableObject {
     /// 因小于阈值未参与判重的「疑似重复」文件数（size 撞车但被阈值跳过）
     @Published private(set) var duplicateIgnoredSmallFiles = 0
 
+    // 相似图片（视觉相似，非字节级重复）
+    @Published var similarGroups: [SimilarImageGroup] = []
+    /// 因小于阈值未参与比对的图片数
+    @Published private(set) var similarIgnoredSmallImages = 0
+    /// 参与比对的图片最小体积，默认 100 KB
+    @Published var similarMinBytes: Int64 = 100_000
+
     // 大文件勾选删除
     @Published var selectedLargeFileIDs: Set<UUID> = []
     // 删除进行中（重入保护）
@@ -32,8 +39,31 @@ final class SpaceInsightModel: ObservableObject {
     enum Mode: String, CaseIterable, Identifiable, Hashable {
         case largest = "最大文件"
         case duplicates = "重复文件"
+        case similar = "相似图片"
         var id: String { rawValue }
         var label: String { rawValue.localized }
+    }
+
+    /// 相似图片的参与下限选项（图片比判重更便宜，下限可更低）
+    enum SimilarMinBytesOption: CaseIterable, Identifiable {
+        case kb100, mb1, mb10, all
+        var bytes: Int64 {
+            switch self {
+            case .kb100: return 100_000
+            case .mb1: return 1_048_576
+            case .mb10: return 10_485_760
+            case .all: return 0
+            }
+        }
+        var label: String {
+            switch self {
+            case .kb100: return "≥ 100 KB"
+            case .mb1: return "≥ 1 MB"
+            case .mb10: return "≥ 10 MB"
+            case .all: return "不限"
+            }
+        }
+        var id: Int64 { bytes }
     }
 
     /// 判重最小体积选项（重复文件列表的阈值 Picker）
@@ -103,6 +133,8 @@ final class SpaceInsightModel: ObservableObject {
         largestFiles = []
         duplicateGroups = []
         duplicateIgnoredSmallFiles = 0
+        similarGroups = []
+        similarIgnoredSmallImages = 0
         selectedLargeFileIDs = []
         deleteReport = nil
         completedModes = []
@@ -129,6 +161,17 @@ final class SpaceInsightModel: ObservableObject {
         completedModes.remove(.duplicates)
         duplicateIgnoredSmallFiles = 0
         guard mode == .duplicates, rootURL != nil else { return }
+        cancelScan()
+        startScan()
+    }
+
+    /// 修改相似图片参与下限：结果随之失效；当前正处于相似模式时立即重扫
+    func setSimilarMinBytes(_ bytes: Int64) {
+        guard bytes != similarMinBytes else { return }
+        similarMinBytes = bytes
+        completedModes.remove(.similar)
+        similarIgnoredSmallImages = 0
+        guard mode == .similar, rootURL != nil else { return }
         cancelScan()
         startScan()
     }
@@ -184,6 +227,30 @@ final class SpaceInsightModel: ObservableObject {
                 self.duplicateGroups[idx] = merged
             } else {
                 self.duplicateGroups.removeAll { $0.id == groupID }
+            }
+        }
+    }
+
+    /// 清理某相似图片组的多余副本——保留建议项（SimilarImageKeepAdvisor：像素最多 > 文件最大 > 路径字典序），
+    /// 其余移入废纸篓；失败者留在组里
+    func cleanupSimilarGroup(_ groupID: UUID) {
+        guard let group = similarGroups.first(where: { $0.id == groupID }),
+              group.images.count >= 2, !isDeleting else { return }
+        let keep = group.images.first(where: { $0.id == group.suggestedKeepID }) ?? group.images[0]
+        let toTrash = group.images.filter { $0.id != keep.id }
+        // performTrash 以 LargeFileItem.id 回报；建立 LargeFileItem.id → SimilarImageItem.id 映射
+        let pairs: [(large: LargeFileItem, similarID: UUID)] = toTrash.map {
+            (LargeFileItem(url: $0.url, size: $0.size), $0.id)
+        }
+        performTrash(files: pairs.map { $0.large }) { [weak self] trashedIDs in
+            guard let self else { return }
+            let trashedSimilarIDs = Set(pairs.filter { trashedIDs.contains($0.large.id) }.map { $0.similarID })
+            let remaining = group.images.filter { $0.id != keep.id && !trashedSimilarIDs.contains($0.id) }
+            let merged = SimilarImageGroup(images: [keep] + remaining, suggestedKeepID: keep.id)
+            if merged.images.count >= 2, let idx = self.similarGroups.firstIndex(where: { $0.id == groupID }) {
+                self.similarGroups[idx] = merged
+            } else {
+                self.similarGroups.removeAll { $0.id == groupID }
             }
         }
     }
@@ -286,6 +353,26 @@ final class SpaceInsightModel: ObservableObject {
                     guard let self, self.scanGeneration == generation, !flag.isCancelled else { return }
                     self.duplicateGroups = result.groups
                     self.duplicateIgnoredSmallFiles = result.ignoredSmallFiles
+                    self.completedModes.insert(targetMode)
+                    self.isScanning = false
+                }
+            case .similar:
+                let similarMinBytes = self.similarMinBytes
+                let items = await SimilarImageScanner.scanSimilarImages(
+                    at: url,
+                    minBytes: similarMinBytes,
+                    isCancelled: { flag.isCancelled },
+                    onProgress: { [weak self] processed in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.scanGeneration == generation else { return }
+                            self.scannedCount = processed
+                        }
+                    }
+                )
+                await MainActor.run { [weak self] in
+                    guard let self, self.scanGeneration == generation, !flag.isCancelled else { return }
+                    self.similarGroups = items.groups
+                    self.similarIgnoredSmallImages = items.ignoredSmallImages
                     self.completedModes.insert(targetMode)
                     self.isScanning = false
                 }

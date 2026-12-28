@@ -49,6 +49,8 @@
 | `AppUninstallScanner.swift` | 应用卸载扫描：/Applications 两层发现、关联数据规则表匹配、残留（孤儿目录）判定、体积并发统计 | bundle id 精确/名称精确/组容器包含三种匹配；`com.apple.*` 红线；残留只收 bundle id 样式目录名；红线与判定见 `AppUninstallScannerTests` |
 | `AppUninstallService.swift` | 应用卸载执行：App 本体 + 关联数据逐条移入废纸篓 | **强制废纸篓**（不受「永久删除」开关影响）；白名单跳过；单条失败不中断 |
 | `StartupItemScanner.swift` | 启动项扫描（v1.3.0 后续增强）：三类 launchd 域的 `.plist` 解析、失效判定、`com.apple.*` 红线 | Program 优先、ProgramArguments 首个非选项参数回落；两者都无则**不猜**（不算失效）；plist 损坏 → 失效；程序不存在 → 失效；`.app` 内程序反推 App 名；`domainPaths` 可注入（测试不碰真实系统目录） |
+| `SimilarImageScanner.swift` | 相似图片扫描（v1.3.0 后续增强）：17×16 灰度 dHash 指纹 + 平均亮度护栏 + 贪心分组；`SimilarImageKeepAdvisor` 保留建议（像素最多 > 文件最大 > 路径字典序）；`ImageThumbnailStore` 行缩略图缓存 | 相似判定：汉明距离 ≤ 20 **且**亮度差 ≤ 24（纯色图 dHash 全 0 位，护栏拦纯黑/纯白误判）；缩略图走 `CGImageSourceCreateThumbnailAtIndex` 不解码全图；损坏/伪装扩展名解不出图即跳过；`LargeFileScanner.forEachRegularFile`（internal）复用同一枚举口径 |
+| `TreemapLayout.swift` | squarified treemap 布局纯函数（v1.3.0 后续增强） | Bruls 论文方向：行铺在剩余矩形**短边**一侧、行内贪心并项（最差长宽比不再变优即截行）；铺满/不重叠/面积守恒/确定性见 `SquarifiedTreemapTests` |
 | `CacheCleanerService.swift` | 执行缓存清理 | 只删目录**内容**保留目录；支持废纸篓；跳过运行中/白名单；前缀匹配 |
 | `DirectoryAnalyzer.swift` | 递归扫描任意目录，逐文件分类 | `enumerator` + resourceValues；进度回调；取消支持 |
 | `PermissionService.swift` | 检测完全磁盘访问权限 | TCC 目录伪装为空的特性：能枚举出受保护目录内容即已授权 |
@@ -251,6 +253,24 @@ StartupItemModel.startScan（detached）
 - 移除后 launchd 侧在下一次重启/注销才彻底生效（已加载的作业到那时才卸载）——UI 文案明说；
 - 新版 macOS「登录项」走 BTM 存储（未公开二进制格式），本项目不解析；见已知限制。
 
+### 3.8 空间可视化与相似图片（v1.3.0 后续增强）
+
+```
+目录分析 · treemap（只读视图）
+  └─ DirectoryTreemapView：当前层级 children（size 降序）→ SquarifiedTreemap.layout
+       ├─ tile 上限 100，超出合并为「其余 N 项」不可点尾块
+       ├─ 点击文件夹 tile 下钻（focusChain）；文件 tile → revealInFinder
+       └─ 勾选/清理仍在列表模式（treemap 不提供）
+
+空间洞察 · 相似图片（第三模式）
+  └─ SimilarImageScanner.scanSimilarImages（detached，可取消）
+       ├─ 枚举（复用 forEachRegularFile）→ 按扩展名过滤 + size ≥ 阈值（默认 100KB，可调）
+       ├─ 指纹：CGImageSource 缩略图 → 17×16 灰度 → dHash 256 位 + 平均亮度
+       ├─ 相似判定：汉明 ≤ 20 且 |亮度差| ≤ 24（纯色图红线）
+       ├─ 贪心分组（与每组代表元比对，O(n·组数)）
+       └─ 清理：保留 SimilarImageKeepAdvisor 建议项，其余 trashItem 进废纸篓（强制）
+```
+
 ## 5. 已知限制
 
 - `/Library/Caches` 系统级缓存未覆盖（需要 root 权限 helper 进程）
@@ -265,6 +285,10 @@ StartupItemModel.startScan（detached）
   不解析、不猜测；第三方应用的登录项绝大多数同时以启动代理形式存在，由启动项页覆盖
 - `/Library/LaunchAgents`、`/Library/LaunchDaemons` 里的 root 文件移除需要管理员权限：
   本项目不提权，失败条目如实进报告（列出路径），用户可手工处理
+- 相似图片是**感知级**判定：旋转/裁剪/大调色的同一画面可能漏报，而「白底截图换一行字」可能误报——
+  dHash + 亮度护栏是准确率与计算成本的折中；删除前每组都会显示缩略图与保留建议，由用户确认
+- 目录分析 treemap 为只读视图：tile 数上限 100（超出合并显示），小条目在图上可能小到无法交互；
+  勾选与清理请切回列表模式
 - 应用卸载不提供 Apple 自带应用（`com.apple.*` 红线，含 Xcode）；卸载关联匹配不含 Library/Application Scripts 之外的
   launchd 配置（LaunchAgents/Daemons 为文件且需解析内容，v1 不涉及）；无点号的 vendor 目录（如 `Application Support/Google`）
   即使 App 已卸载也不上报残留，属刻意保守

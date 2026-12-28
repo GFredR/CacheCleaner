@@ -168,8 +168,9 @@ final class LargeFileScanner {
 
     // MARK: - 枚举与哈希
 
-    /// 递归枚举常规文件并回调其大小；返回前已按符号链接跳过
-    private static func forEachRegularFile(
+    /// 递归枚举常规文件并回调其大小；返回前已按符号链接跳过。
+    /// internal：相似图片扫描器（SimilarImageScanner）复用同一枚举口径（跳链接/跳隐藏/跳包内）。
+    static func forEachRegularFile(
         at url: URL,
         isCancelled: () -> Bool,
         _ body: (URL, Int64) -> Void

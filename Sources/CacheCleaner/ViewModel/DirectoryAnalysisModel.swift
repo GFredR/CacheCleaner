@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import AppKit
 
 /// 目录分析视图模型：持有扫描结果、勾选状态与清理逻辑
 /// @MainActor：所有 @Published 与状态变更收口到主线程；扫描/删除走 Task.detached 不阻塞 UI
@@ -331,6 +332,11 @@ final class DirectoryAnalysisModel: ObservableObject {
         selectedIDs = Set(all.map { $0.id })
         _selectedSize = all.reduce(0) { $0 + $1.size }
         rebuildFolderMaps()
+    }
+
+    /// 在 Finder 中定位（只读动作，供可视化 treemap 点击文件时使用）
+    func revealInFinder(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     // MARK: - 清理

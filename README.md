@@ -2,7 +2,7 @@
 
 > **macOS 磁盘缓存清理与目录分析工具** · 用 SwiftUI 写的小桌面 App
 
-> **🆕 最近更新 · v1.3.0 后续增强**：**启动项管理** —— 扫描用户/全局启动代理与系统守护进程三类 launchd 配置，失效项（程序已不存在/配置损坏）默认勾选，移除一律移入废纸篓；**应用卸载与残留清理** —— 完整卸载第三方应用（App 本体 + bundle id / 名称精确匹配的关联数据）与清理已卸载应用的孤儿目录；重复文件检测升级为**三级漏斗 + 体积阈值 + 智能保留建议**（145 个用例全绿）。完整记录见文末「版本历史」。
+> **🆕 最近更新 · v1.3.0 后续增强**：**空间可视化** —— 目录分析新增矩形树图（squarified treemap），按面积看空间分布、点击下钻；**相似图片检测** —— 空间洞察第三模式，dHash 指纹 + 平均亮度护栏分组，保留清晰度最高的一张、其余进废纸篓；**启动项管理** 与 **应用卸载与残留清理**（165 个用例全绿）。完整记录见文末「版本历史」。
 > v1.2.1：修复审查 12 项 + 迁移标准 Xcode 工程；v1.2：**AI 产物清理**（Claude Code / Cursor / Trae / WorkBuddy / 豆包等规则表）；v1.1.1：**「移入废纸篓」默认开启**；v1.1：**空间洞察**、清理历史、按应用聚合。
 
 几件事做得专业：
@@ -24,8 +24,9 @@
   正常项须手动勾选；移除 = `.plist` 移入废纸篓（可恢复，重启或注销后彻底生效）；`com.apple.*` 系统项只计数绝不列出；
   全局代理与守护进程标「谨慎」，可能需要管理员权限（失败会在报告中如实说明）
 - **目录分析**：拖入任意文件夹，递归扫描 + **红黄绿三色分级**（重要 / 谨慎 / 可清理）+ 树形展开折叠 + 真实进度条
-  （默认跳过 `.app` / `.bundle` 等包内部内容，只统计包外壳）
-- **空间洞察**：选任意目录，分析其中的**最大文件 Top 榜**与**重复文件组**；重复文件用**三级漏斗**（体积 → 采样哈希 → 全量哈希）加速、默认只判 ≥1MB 文件（阈值可调，小文件只报数量）、每组自动**推荐保留项**；可勾选大文件删除到废纸篓、在 Finder 定位，并一键清理多余副本，定位并回收空间
+  （默认跳过 `.app` / `.bundle` 等包内部内容，只统计包外壳）；**空间可视化**（treemap）：列表/可视化一键切换，
+  按面积铺满当前层级、点击文件夹下钻、悬停显示名称/大小/分级，勾选与清理仍在列表完成
+- **空间洞察**：选任意目录，分析其中的**最大文件 Top 榜**、**重复文件组**与**相似图片组**；重复文件用**三级漏斗**（体积 → 采样哈希 → 全量哈希）加速、默认只判 ≥1MB 文件（阈值可调，小文件只报数量）、每组自动**推荐保留项**；相似图片用 **dHash 感知指纹**（17×16 灰度 + 平均亮度护栏，纯色图绝不误判）分组，缩略图对比、按**像素最多**推荐保留、一键清理多余副本；可勾选大文件删除到废纸篓、在 Finder 定位
 - **清理历史**：每次清理自动记录释放量与成败，累计统计让效果看得见
 - **清理反馈**：实时进度条（可中途停止）、失败原因分类（权限不足 / 文件被占用）、失败项保留勾选一键重试
 
@@ -102,7 +103,7 @@
 | 🌍 **i18n** | 中英文双语，系统切语言自动切换（SwiftUI LocalizedStringKey 查表） |
 | ♿ **无障碍** | 主要交互控件 `accessibilityLabel` 标注 |
 | 🌗 **主题切换** | 浅色 / 深色 / 跟随系统 3 档，macOS 13+ 即时生效（NSApp.appearance） |
-| 🧪 **测试** | 145 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、开发者缓存规则表与禁区、开发者缓存「运行中」判定、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
+| 🧪 **测试** | 165 个单元测试覆盖白名单边界、树构建、重要性分类、按应用聚合（含谨慎项排除与体积去重）、大文件/重复文件扫描、空间洞察模式切换与删除统计、AI 产物规则表、开发者缓存规则表与禁区、开发者缓存「运行中」判定、清理历史兼容、i18n 词表一致性、UserDefaults 持久化，以及安全开关的共享默认值 |
 
 ---
 
@@ -215,7 +216,7 @@ open CacheCleaner.xcodeproj
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
   -destination 'platform=macOS' build
 
-# 命令行测试（145 个用例）
+# 命令行测试（165 个用例）
 xcodebuild -project CacheCleaner.xcodeproj -scheme CacheCleaner -configuration Debug \
   -destination 'platform=macOS' test
 
@@ -242,14 +243,14 @@ CacheCleaner/
 │   ├── CacheCleanerApp.swift              # @main 入口 + 主题（App target 唯一源码）
 │   ├── Info.plist                         # App Info.plist（版本/图标/最低系统由构建设置注入）
 │   ├── Models/                            # CacheItem / ImportanceLevel / DirectoryNode / CleanHistory / AppearanceMode
-│   ├── Services/                          # Scanner / AIArtifactScanner / DevCacheScanner / AppUninstallScanner+Service / StartupItemScanner / Cleaner / DirectoryAnalyzer / SizeFormatter / AppNameMapper / Permission
+│   ├── Services/                          # Scanner / AIArtifactScanner / DevCacheScanner / AppUninstallScanner+Service / StartupItemScanner / SimilarImageScanner+Treemap / Cleaner / DirectoryAnalyzer / SizeFormatter / AppNameMapper / Permission
 │   ├── ViewModel/                         # 五个 @MainActor 视图模型
 │   ├── Views/                             # SwiftUI 视图
 │   └── Resources/
 │       ├── Assets.xcassets/               # AppIcon.appiconset（10 个尺寸）
 │       ├── zh-Hans.lproj/Localizable.strings
 │       └── en.lproj/Localizable.strings
-├── Tests/CacheCleanerTests/               # 145 个单元测试（非宿主）
+├── Tests/CacheCleanerTests/               # 165 个单元测试（非宿主）
 ├── Resources/                             # 源图标 / 收款码 / DMG 背景图
 ├── screenshots/                           # README 配图
 ├── docs/CODE_REVIEW.md                    # 全项目代码审查报告
@@ -301,6 +302,13 @@ CacheCleaner/
 - **开发者缓存条目显示名细分**：Xcode 4 条缓存按子目录区分（中英双语），「按应用」组名回落工具名
 - 工程微调：CI 加 `timeout-minutes: 30`；`build-app.sh` 产物版本与 `project.yml` 一致性校验
 
+- **空间可视化**（目录分析）：`SquarifiedTreemap` 纯函数（Bruls 论文方向：行铺在剩余矩形短边一侧，
+  铺满/不重叠/面积守恒/确定性全部测试钉死）+ SwiftUI 视图；列表/可视化切换；tile 上限 100、
+  超出合并「其余」块；treemap 只读，不提供勾选清理
+- **相似图片检测**（空间洞察第三模式）：`SimilarImageScanner` —— 图片缩到 17×16 灰度做 dHash
+  （256 位汉明距离 ≤ 20）+ **平均亮度护栏**（差 > 24 不判相似，防纯色图 dHash 全 0 位误判）；
+  贪心分组；保留建议 = 像素最多 > 文件最大 > 路径字典序；清理强制走废纸篓；损坏/伪装扩展名的
+  「图片」在指纹阶段解不出图即跳过，绝不误报；UI 明确「相似 ≠ 字节级重复」
 - **启动项管理**（新 Tab）：扫描 `~/Library/LaunchAgents`、`/Library/LaunchAgents`、`/Library/LaunchDaemons`
   三类 launchd `.plist`；失效判定从严（plist 损坏 / 程序不存在，Program 与 ProgramArguments 都没有则**不猜**）；
   失效项默认勾选、正常项手动勾选；移除强制走废纸篓；`com.apple.*` 按 Label 与文件名双判只计数绝不列出；

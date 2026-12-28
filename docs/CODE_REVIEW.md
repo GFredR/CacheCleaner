@@ -328,3 +328,44 @@ CI 集成：`.github/workflows/build.yml` 已加 `swift test` 步骤（push/PR �
 | 覆盖点 | plist 全字段解析、ProgramArguments 回落与 Program 优先、损坏 plist → 失效 + Label 回落文件名、程序缺失/存在、无程序信息不猜、`.app` 路径反推 App 名（含嵌套 vendor）、纯路径不反推、com.apple Label/文件名红线、域谨慎标记、域 URL、跨域发现与排序、非作业文件不收、域间取消、状态标记与路径 |
 | 冒烟 | Debug App 启动存活 5 秒、无 stderr 输出 |
 
+## 十五、空间可视化与相似图片（2026-12-28 · 随下个版本发布）
+
+### 设计红线（测试钉死）
+
+1. **相似 ≠ 相同**：相似图片判定是感知级（dHash + 亮度护栏），UI 明确提示「字节级完全相同请用重复文件模式」；
+   清理每组保留一张（建议项），其余强制走废纸篓
+2. **纯色图护栏**：dHash 对纯色图全为 0 位（纯黑 vs 纯白距离 0），平均亮度差 > 24 一律不判相似——
+   `testSolidBlackAndWhiteNotGrouped` 钉死
+3. **坏文件绝不误报**：损坏 / 伪装扩展名的「图片」在指纹阶段解不出图即跳过
+4. **treemap 只读**：可视化不提供勾选与清理（避免点错 tile 直接删文件）；tile 上限 100、超出合并「其余」块
+5. **treemap 布局纯函数**：铺满 / 不重叠 / 面积守恒 / 确定性（乱序输入同结果）全部测试钉死
+
+### 实现
+
+| 组件 | 职责 |
+| --- | --- |
+| `Services/SimilarImageScanner.swift` | 指纹（CGImageSource 缩略图 → 17×16 灰度 → dHash 256 位 + 平均亮度）、相似判定（汉明 ≤ 20 且亮度差 ≤ 24）、贪心分组、`SimilarImageKeepAdvisor`（像素最多 > 文件最大 > 路径字典序）、`ImageThumbnailStore` 缩略图缓存 |
+| `Services/TreemapLayout.swift` | `SquarifiedTreemap.layout` 纯函数：Bruls 论文方向（行铺在剩余矩形**短边**一侧）、行内贪心并项 |
+| `ViewModel/SpaceInsightModel.swift` | 第三模式 `.similar`：阈值独立（`similarMinBytes` 默认 100KB 可调）、代次守卫复用、`cleanupSimilarGroup`（保留建议项、失败者留在组里） |
+| `Views/SpaceInsightView.swift` | 相似图片列表：缩略图 + 像素尺寸 + 体积 + 建议保留标记 + 清理确认弹窗 |
+| `Views/DirectoryTreemapView.swift` | treemap 视图：面包屑 + 上级按钮 + 点击下钻 + 悬停信息栏 + 文件 tile 点击 revealInFinder |
+| `ViewModel/DirectoryAnalysisModel.swift` | 新增 `revealInFinder`（只读动作） |
+
+### 实测踩坑（已修）
+
+- **treemap 行方向写反**：初版把行铺在剩余矩形**长边**一侧，扁平剩余矩形被切成几像素高的横条
+  （长宽比 49–74）——标准算法应铺在**短边**一侧（宽 ≥ 高时行为纵向条带）；改为论文方向后
+  长宽比回到常规范围，铺满/不重叠/面积守恒不变
+- 枚举不能 `init`：`SimilarImageScanner` 扫描入口改 static
+- 测试夹具 URL 与枚举根差一个 `/private` 前缀（`/var` → `/private/var` 符号链接）：
+  断言两侧 `resolvingSymlinksInPath()` 后比较
+- 逐像素测试夹具：CoreGraphics 灰度上下文现场生成 PNG（ImageIO 写出），不依赖资源文件
+
+### 测试与验证
+
+| 项 | 结果 |
+| --- | --- |
+| `xcodebuild ... test` | ✅ **165/165 通过**（新增 SimilarImageScannerTests 12 + SquarifiedTreemapTests 8），零源码警告 |
+| 覆盖点 | 相同副本分组、不同分辨率同图分组、纯黑/纯白护栏、棋盘 vs 渐变不误判、嵌套目录、坏文件/伪装扩展名跳过、阈值排除与计数、保留建议三级排序、汉明距离；treemap 铺满、不重叠、边界、确定性、面积守恒（±1%）、长宽比上界、零/负尺寸过滤 |
+| 冒烟 | Debug App 启动存活 5 秒、无 stderr 输出 |
+
